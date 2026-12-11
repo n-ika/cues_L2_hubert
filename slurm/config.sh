@@ -1,0 +1,45 @@
+# shellcheck shell=bash disable=SC2034
+# ---------------------------------------------------------------------------
+# Cluster + data settings for the SLURM scripts. EDIT THIS FILE ONLY.
+# Sourced by prefetch_models.sh, run_pipeline.sbatch and submit_all.sh.
+# ---------------------------------------------------------------------------
+
+# Project folder (the one containing run_pipeline.py). Default: parent of slurm/.
+PROJECT_DIR="${PROJECT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+
+# How to get a Python environment with requirements.txt installed.
+# Pick ONE style and edit; this runs inside every job.
+activate_env() {
+    module purge
+    module load cuda/13.0
+    module load miniconda3/20240410
+    source $(conda info --base)/etc/profile.d/conda.sh  # ensure conda commands work
+    conda activate hubert
+}
+
+# Hugging Face cache, on a filesystem that compute nodes can read.
+export HF_HOME="${HF_HOME:-$PROJECT_DIR/hf_cache}"
+
+# --- per-preset data paths -------------------------------------------------
+KOREAN_CORPUS_ROOT=""       # has TRAIN/ and TEST/
+KOREAN_STIMULI_CSV=""
+KOREAN_WAV_DIR=""     # "" if CSV has absolute paths
+
+TIMIT_CORPUS_ROOT="/projects/jurovlab/corpora/timit/TIMIT/"                # has TRAIN/ and TEST/
+TIMIT_STIMULI_CSV="/projects/jurovlab/korean/beer_pier_stimuli/metadata.csv"
+TIMIT_WAV_DIR="/projects/jurovlab/korean/beer_pier_stimuli"
+
+# Use a different HuBERT checkpoint (HF name or local folder) for both
+# pipeline and sanity check. "" = the preset's default model.
+MODEL_OVERRIDE=""
+
+# Extra flags for run_pipeline.py, e.g. "--unweighted"
+EXTRA_PIPELINE_ARGS=""
+
+# --- SLURM resources (used by submit_all.sh; override the #SBATCH defaults) -
+JOB_PARTITION="jurov"        # e.g. gpu ; "" = cluster default
+JOB_ACCOUNT="jurovlab"          # e.g. my_lab ; "" = none
+JOB_TIME="08:00:00"
+JOB_GPUS="1"            # 0 runs on CPU (slow but works)
+JOB_CPUS="4"
+JOB_MEM="32G"

@@ -1,0 +1,11 @@
+torch
+transformers
+numpy
+scipy
+pandas
+scikit-learn
+statsmodels
+soundfile
+joblib
+tqdm
+matplotlib

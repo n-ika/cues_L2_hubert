@@ -1,0 +1,102 @@
+"""Central settings. Edit here; everything else imports from this file.
+
+Two presets share all the code:
+    korean : lenis / fortis / aspirated (3-way), team-lucid/hubert-base-korean
+    timit  : b / p (2-way), facebook/hubert-base-ls960
+Pick one with the --preset flag of run_pipeline.py / sanity_check.py, or the
+PIPELINE_PRESET environment variable (default: korean).
+
+Corpus layout (TIMIT or TIMIT-like):  <root>/<SPLIT>/.../<speaker>/<utt>.{WAV,PHN,WRD}
+with .PHN/.WRD lines '<start_sample> <end_sample> <label>'.
+
+!! The Korean phone labels are PLACEHOLDERS. Replace them with the labels your
+!! corpus actually uses before running the korean preset.
+"""
+import os
+from pathlib import Path
+
+PRESETS = {
+    # ------------------------------------------------------------------
+    "korean": dict(
+        MODEL_NAME="team-lucid/hubert-base-korean",
+        # category -> list of (closure label, release label)
+        STOPS={
+            "lenis":     [("pcl", "p")],     # /p/   PLACEHOLDER labels
+            "fortis":    [("ppcl", "pp")],   # /p*/  PLACEHOLDER labels
+            "aspirated": [("phcl", "ph")],   # /ph/  PLACEHOLDER labels
+        },
+        CLASSES=["aspirated", "fortis", "lenis"],
+        VOWELS={                             # PLACEHOLDER: edit to your phone set
+            "a", "eo", "o", "u", "eu", "i", "e", "ae", "oe", "wi",
+            "ya", "yeo", "yo", "yu", "ye", "yae", "wa", "wo", "we", "wae", "ui",
+        },
+        # f0 contrast lives word/phrase-initially (medial lenis stops are voiced)
+        WORD_INITIAL_ONLY=True,
+        # pair name -> (reference, modelled); GLM models P(modelled | ref or modelled).
+        # Orientation matches the R code (glm models the 2nd alphabetical level).
+        PAIRS={
+            "for_len": ("fortis", "lenis"),
+            "for_asp": ("aspirated", "fortis"),
+            "len_asp": ("aspirated", "lenis"),
+        },
+    ),
+    # ------------------------------------------------------------------
+    "timit": dict(
+        MODEL_NAME="facebook/hubert-base-ls960",
+        STOPS={
+            "b": [("bcl", "b")],
+            "p": [("pcl", "p")],
+        },
+        CLASSES=["b", "p"],
+        # TIMIT vowels (incl. reduced and r-coloured ones)
+        VOWELS={
+            "iy", "ih", "eh", "ey", "ae", "aa", "aw", "ay", "ah", "ao", "oy",
+            "ow", "uh", "uw", "ux", "er", "ax", "ix", "axr", "ax-h",
+        },
+        # Same as the original TIMIT pipeline. Note: with False, /p/ in /sp/
+        # clusters (unaspirated) is included as 'p'.
+        WORD_INITIAL_ONLY=False,
+        # One pair: P(p | b or p) == P(p). Same as the paper's English glm,
+        # where choice 1 = voiceless.
+        PAIRS={"voicing": ("b", "p")},
+    ),
+}
+
+PRESET = os.environ.get("PIPELINE_PRESET", "korean")
+if PRESET not in PRESETS:
+    raise ValueError(f"Unknown PIPELINE_PRESET '{PRESET}'; choose from {list(PRESETS)}")
+_p = PRESETS[PRESET]
+
+# --- model -------------------------------------------------------------
+MODEL_NAME = _p["MODEL_NAME"]
+SAMPLE_RATE = 16_000          # rate HuBERT expects; audio is resampled to this
+# Waveform normalisation if the checkpoint ships no preprocessor_config.json.
+# (If it does ship one, that file wins.) HuBERT-base models are normally trained
+# without normalisation.
+DO_NORMALIZE_FALLBACK = False
+
+# --- corpus ------------------------------------------------------------
+TRAIN_SPLIT = "TRAIN"
+TEST_SPLIT = "TEST"
+STOPS = _p["STOPS"]
+CLASSES = _p["CLASSES"]       # fixed column order of probabilities
+VOWELS = _p["VOWELS"]
+REQUIRE_CLOSURE = True        # drop releases with no closure label before them
+WORD_INITIAL_ONLY = _p["WORD_INITIAL_ONLY"]
+
+# --- analysis window ---------------------------------------------------
+# Every unit = closure onset -> release end (= voicing onset) + exactly
+# VOWEL_WINDOW_S of the following vowel, so the pooled vector carries f0 onset.
+VOWEL_WINDOW_S = 0.040
+# Drop corpus tokens whose vowel is shorter than the window (otherwise the
+# fixed 40 ms would spill into the next segment).
+REQUIRE_FULL_VOWEL_WINDOW = True
+
+# --- cue weights (Schertz et al. style, one GLM per pair) --------------
+RAW_CUES = ["vot", "f0", "closure"]          # raw stimulus columns
+CUE_COLS = ["vot_z", "f0_z", "closure_z"]    # z-scored over the stimulus set
+CUE_NAMES = ["vot", "f0", "closure"]         # output names, same order
+PAIRS = _p["PAIRS"]
+
+# --- misc --------------------------------------------------------------
+CACHE_DIR = Path("cache")
