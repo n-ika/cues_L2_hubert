@@ -1,0 +1,26 @@
+File type = "ooTextFile"
+Object class = "TextGrid"
+
+xmin = 0 
+xmax = 1.5484807256235829 
+tiers? <exists> 
+size = 1 
+item []: 
+    item [1]:
+        class = "IntervalTier" 
+        name = "phoneme" 
+        xmin = 0 
+        xmax = 1.5484807256235829 
+        intervals: size = 3 
+        intervals [1]:
+            xmin = 0 
+            xmax = 0.5781548851424628 
+            text = "" 
+        intervals [2]:
+            xmin = 0.5781548851424628 
+            xmax = 0.6418733398121154 
+            text = "pu_42_294_25" 
+        intervals [3]:
+            xmin = 0.6418733398121154 
+            xmax = 1.5484807256235829 
+            text = "" 

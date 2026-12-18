@@ -18,17 +18,21 @@ from pathlib import Path
 PRESETS = {
     # ------------------------------------------------------------------
     "korean": dict(
+        CORPUS_FORMAT="seoul",
         MODEL_NAME="team-lucid/hubert-base-korean",
         # category -> list of (closure label, release label)
         STOPS={
-            "lenis":     [("pcl", "p")],     # /p/   PLACEHOLDER labels
-            "fortis":    [("ppcl", "pp")],   # /p*/  PLACEHOLDER labels
-            "aspirated": [("phcl", "ph")],   # /ph/  PLACEHOLDER labels
+            "lenis":     ["p0"],     # /p/   PLACEHOLDER labels
+            "fortis":    ["pp"],   # /p*/  PLACEHOLDER labels
+            "aspirated": ["ph"],   # /ph/  PLACEHOLDER labels
         },
         CLASSES=["aspirated", "fortis", "lenis"],
         VOWELS={                             # PLACEHOLDER: edit to your phone set
-            "a", "eo", "o", "u", "eu", "i", "e", "ae", "oe", "wi",
-            "ya", "yeo", "yo", "yu", "ye", "yae", "wa", "wo", "we", "wae", "ui",
+            "ii", "ee", "aa", 
+            "xx", "vv", "uu", 
+            "uu", "ye", "ya", 
+            "yv", "yu", "yo", 
+            "wi", "we", "wa", "wv", "xi"
         },
         # f0 contrast lives word/phrase-initially (medial lenis stops are voiced)
         WORD_INITIAL_ONLY=True,
@@ -42,6 +46,7 @@ PRESETS = {
     ),
     # ------------------------------------------------------------------
     "timit": dict(
+        CORPUS_FORMAT="timit",
         MODEL_NAME="facebook/hubert-base-ls960",
         STOPS={
             "b": [("bcl", "b")],
@@ -83,6 +88,8 @@ CLASSES = _p["CLASSES"]       # fixed column order of probabilities
 VOWELS = _p["VOWELS"]
 REQUIRE_CLOSURE = True        # drop releases with no closure label before them
 WORD_INITIAL_ONLY = _p["WORD_INITIAL_ONLY"]
+CORPUS_FORMAT = _p["CORPUS_FORMAT"]
+
 
 # --- analysis window ---------------------------------------------------
 # Every unit = closure onset -> release end (= voicing onset) + exactly

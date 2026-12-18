@@ -2,3 +2,5 @@ cache/
 hf_cache/
 __pycache__/
 logs/
+*.wav
+seoul_corpus/*.csv

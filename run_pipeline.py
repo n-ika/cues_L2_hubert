@@ -18,7 +18,7 @@ def main(args):
     import pandas as pd
 
     from classify import predict_proba_by_layer, train_layer_classifiers
-    from config import CLASSES, MODEL_NAME, TRAIN_SPLIT
+    from config import CORPUS_FORMAT, CLASSES, MODEL_NAME, TRAIN_SPLIT
     from cue_weights import prob_col, weights_by_layer, wide_table
     from dataset import build_dataset, labels
     from encoder import HubertEncoder
@@ -27,10 +27,12 @@ def main(args):
     out = Path(args.out_dir)
     out.mkdir(exist_ok=True, parents=True)
     encoder = HubertEncoder(args.model or MODEL_NAME)
+    print("===== model loaded ===== ")
+    print(encoder)
     print(f"preset={args.preset}  model={encoder.model_name}  classes={CLASSES}")
 
-    # Steps 1-3: encode corpus, extract stop + 40 ms vowel units, pool over time
-    X_train, meta_train = build_dataset(args.corpus_root, TRAIN_SPLIT, encoder)
+    # Steps 1-3: encode corpus, extract stop + 40 ms vowel units, pool over time    
+    X_train, meta_train = build_dataset(args.corpus_root, TRAIN_SPLIT, encoder, CORPUS_FORMAT, args.out_dir) # note that seoul corpus doesn't have train split
     y_train = labels(meta_train)
     print(f"{TRAIN_SPLIT} tokens: {len(y_train)}  "
           + ", ".join(f"{c}={(y_train == c).sum()}" for c in CLASSES))

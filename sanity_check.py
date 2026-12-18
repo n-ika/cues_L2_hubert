@@ -14,6 +14,11 @@ Usage:
 """
 import argparse
 import os
+import numpy as np 
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+from config import CORPUS_FORMAT, CLASSES
 
 
 def context_probe(X, meta, col="post_vowel_phone", top_k=10, n_splits=5):
@@ -38,25 +43,177 @@ def context_probe(X, meta, col="post_vowel_phone", top_k=10, n_splits=5):
     return pd.DataFrame(rows)
 
 
+
 def main(args):
     os.environ["PIPELINE_PRESET"] = args.preset
-    from classify import evaluate_layers, load_or_train
-    from config import CACHE_DIR, MODEL_NAME, TEST_SPLIT, TRAIN_SPLIT
+
+    from classify import (
+        evaluate_layers,
+        evaluate_layers_cv,
+        load_or_train,
+    )
+
+    from config import (
+        CACHE_DIR,
+        MODEL_NAME,
+        TEST_SPLIT,
+        TRAIN_SPLIT,
+    )
+
     from dataset import build_dataset, labels
     from encoder import HubertEncoder
 
     encoder = HubertEncoder(args.model or MODEL_NAME)
-    X_tr, meta_tr = build_dataset(args.corpus_root, TRAIN_SPLIT, encoder)
-    X_te, meta_te = build_dataset(args.corpus_root, TEST_SPLIT, encoder)
 
     CACHE_DIR.mkdir(exist_ok=True, parents=True)
-    models = load_or_train(args.models, X_tr, labels(meta_tr), meta_tr["speaker"])
 
-    print(f"\n[1] Held-out classification ({TEST_SPLIT})")
-    print(evaluate_layers(models, X_te, labels(meta_te)).round(3).to_string(index=False))
+    if args.preset == "timit":
 
-    print(f"\n[2] Context-leakage probe: post-vowel segment ({TRAIN_SPLIT}, speaker-grouped CV)")
-    print(context_probe(X_tr, meta_tr).round(3).to_string(index=False))
+        # --------------------------------
+        # TIMIT: predefined train/test
+        # --------------------------------
+
+        X_tr, meta_tr = build_dataset(
+            args.corpus_root,
+            TRAIN_SPLIT,
+            encoder,
+            CORPUS_FORMAT,
+            args.out
+        )
+
+        X_te, meta_te = build_dataset(
+            args.corpus_root,
+            TEST_SPLIT,
+            encoder,
+            CORPUS_FORMAT,
+            args.out
+        )
+
+        models = load_or_train(
+            args.models,
+            X_tr,
+            labels(meta_tr),
+            meta_tr["speaker"]
+        )
+
+        print("\n[1] Held-out classification")
+        print(
+            evaluate_layers(
+                models,
+                X_te,
+                labels(meta_te)
+            ).round(3).to_string(index=False)
+        )
+
+        print("\n[2] Context probe")
+        print(
+            context_probe(X_tr, meta_tr)
+            .round(3).to_string(index=False)
+        )
+
+    else:
+
+        # --------------------------------
+        # SEOUL: load complete corpus
+        # --------------------------------
+
+        X, meta = build_dataset(
+            args.corpus_root,
+            None,
+            encoder,
+            CORPUS_FORMAT,
+            args.out
+        )
+
+        print(f"Dataset shape: {X.shape}")
+        print(f"Speakers: {meta['speaker'].nunique()}")
+
+        print("\n[1] Speaker-grouped phoneme classification")
+
+        results, details = evaluate_layers_cv(
+            X,
+            labels(meta),
+            meta["speaker"],
+            n_splits=5
+        )
+
+        print(results.round(3))
+
+        print("\n[2] Context probe")
+
+        print(
+            context_probe(X, meta)
+            .round(3).to_string(index=False)
+        )
+
+        plt.figure(figsize=(12, 10), dpi=250)
+
+        print(details[6]["confusion_matrix"])
+
+        # confusion heatmap
+        plt.figure(figsize=(10, 8), dpi=250)
+
+        sns.heatmap(
+            details[10]["confusion_matrix"],
+            annot=True,
+            fmt=".2f",
+            cmap="Blues",
+            xticklabels=CLASSES,
+            yticklabels=CLASSES,
+            vmin=0,
+            vmax=1,
+            annot_kws={"size": 16},  # Larger numbers
+            linewidths=2,            # Space between squares
+            linecolor="white"        # White separation
+        )
+
+        plt.xlabel("Predicted phoneme", fontsize=18, labelpad=12)
+        plt.ylabel("Actual phoneme", fontsize=18, labelpad=12)
+        plt.xticks(fontsize=15)
+        plt.yticks(fontsize=15, rotation=0)
+        plt.title(f"Confusion Matrix: {args.model}")
+        plt.tight_layout()
+
+        model = os.path.split(args.model)[1]
+
+        if not os.path.exists(os.path.join(args.out, model)):
+            print(f'making figure output path: {os.path.join(args.out, model)}')
+            os.makedirs(os.path.join(args.out, model))
+
+        plt.savefig(f'{args.out}/{model}_cm.png', dpi=250, bbox_inches='tight')
+
+        # accuracy by layer 
+        plt.figure(figsize=(6, 6), dpi=250)
+
+        plt.plot(results["layer"], results["acc"],
+                marker="o", label="accuracy")
+
+        plt.axhline(
+            results["chance_baseline"].iloc[0],
+            color="gray", linestyle="--",
+            label="chance"
+        )
+
+        plt.axhline(
+            results["majority_baseline"].iloc[0],
+            color="pink", linestyle="--",
+            label="majority baseline"
+        )
+
+        plt.xticks(
+            ticks=np.arange(len(results)),
+            labels=results["layer"].astype(int),
+            fontsize=12
+)
+
+        plt.xlabel("Layers")
+        plt.ylabel("Accuracy")
+        plt.title(f"Phoneme Classification Accuracy by Layer for \n {model}")
+        plt.legend()
+        plt.tight_layout()
+
+        plt.savefig(f'{args.out}/{model}_accuracy.png', dpi=250, bbox_inches='tight')
+
 
 
 if __name__ == "__main__":
@@ -67,4 +224,5 @@ if __name__ == "__main__":
     ap.add_argument("--models", default="results/layer_classifiers.joblib",
                     help="must have been trained with the same preset")
     ap.add_argument("--model", default=None, help="override the preset's HuBERT checkpoint")
+    ap.add_argument("--out", default='./sanity_out', help="")
     main(ap.parse_args())
