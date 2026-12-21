@@ -20,10 +20,14 @@ activate_env() {
 # Hugging Face cache, on a filesystem that compute nodes can read.
 export HF_HOME="${HF_HOME:-$PROJECT_DIR/hf_cache}"
 
+# Human perception data (tab-separated: sub file vot f0 closure choice). Used by the plots to
+# draw the human listeners next to the layers. "" = plot layers only.
+HUMAN_PERCEPTION_FILE="/projects/jurovlab/korean/schertz_15_jphon_stim_and_data/perception_data.txt"
+
 # --- per-preset data paths -------------------------------------------------
-KOREAN_CORPUS_ROOT=""       # has TRAIN/ and TEST/
-KOREAN_STIMULI_CSV=""
-KOREAN_WAV_DIR=""     # "" if CSV has absolute paths
+KOREAN_CORPUS_ROOT="/projects/jurovlab/corpora/seoul-corpus/"       # Seoul corpus folder: phonemes.csv, sound-flac/, label-TextGrid/
+KOREAN_STIMULI_CSV="/projects/jurovlab/korean/stim_kor/metadata.csv"  # CSV with relative paths to WAVs
+KOREAN_WAV_DIR="/projects/jurovlab/korean/stim_kor/"     # "" if CSV has absolute paths
 
 TIMIT_CORPUS_ROOT="/projects/jurovlab/corpora/timit/TIMIT/"                # has TRAIN/ and TEST/
 TIMIT_STIMULI_CSV="/projects/jurovlab/korean/beer_pier_stimuli/metadata.csv"
@@ -43,3 +47,4 @@ JOB_TIME="08:00:00"
 JOB_GPUS="1"            # 0 runs on CPU (slow but works)
 JOB_CPUS="4"
 JOB_MEM="32G"
+

@@ -1,0 +1,46 @@
+===== model loaded ===== 
+<encoder.HubertEncoder object at 0x150bfb4a4410>
+preset=korean  model=team-lucid/hubert-base-korean  classes=['aspirated', 'fortis', 'lenis']  device=cuda  word_initial_only=True
+
+Seoul token extraction summary
+--------------------------------
+Utterances in CSV:       128313
+Candidate stops:         27554
+Rejected: no audio:      0  (0 recordings without audio)
+Rejected: no vowel:      3587
+Rejected: short vowel:   6041
+Rejected: not word-init: 8530
+Final tokens:            9396
+Number of speakers:      40
+--------------------------------
+
+TRAIN tokens: 9396  aspirated=1169, fortis=695, lenis=7532
+  trained layer 0
+  trained layer 1
+  trained layer 2
+  trained layer 3
+  trained layer 4
+  trained layer 5
+  trained layer 6
+  trained layer 7
+  trained layer 8
+  trained layer 9
+  trained layer 10
+  trained layer 11
+  trained layer 12
+ layer  for_len_vot  for_len_f0  for_len_closure  for_asp_vot  for_asp_f0  for_asp_closure  len_asp_vot  len_asp_f0  len_asp_closure
+     0         2.27       -1.74             2.97        -3.07        0.32             0.66         0.34       -1.37             2.86
+     1         1.80       -1.14            -0.53        -2.80        0.19             0.92        -0.28       -1.30             0.35
+     2         1.55       -0.88            -0.35        -2.46       -0.21             0.46        -0.26       -1.16             0.28
+     3         1.55       -1.18            -1.16        -2.88        0.22             1.33        -0.44       -1.24             0.06
+     4         1.84       -0.97            -1.09        -2.04       -0.09             1.37         0.15       -1.33             0.39
+     5         1.82       -0.79            -1.17        -2.33       -0.24             0.54        -0.06       -1.52            -0.52
+     6         1.42       -0.73            -0.68        -2.74       -0.56             1.99        -0.53       -1.48             1.23
+     7         3.15       -1.83            -0.43        -4.13       -0.41             0.51         0.11       -2.73             0.18
+     8         2.16       -3.02             0.28        -3.54       -0.47             0.17        -0.26       -4.88             0.65
+     9         1.77       -4.19             0.82        -3.00       -0.28            -0.72        -0.22       -5.57             0.19
+    10         2.01       -3.84             0.83        -3.06       -0.02             0.00         0.17       -5.21             0.98
+    11         2.13       -2.80             0.44        -4.22       -0.36             0.15        -0.75       -3.26             0.33
+    12         2.36       -2.74             0.33        -3.30       -0.42             0.79        -0.02       -3.26             0.87
+
+Next: run sanity_check.py, then plot_cue_weights.py --layer-accuracy <sanity output> to mark layers whose held-out accuracy is too low to interpret.

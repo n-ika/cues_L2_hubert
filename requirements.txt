@@ -9,3 +9,4 @@ soundfile
 joblib
 tqdm
 matplotlib
+seaborn

@@ -30,7 +30,12 @@ case "$PRESET" in
     timit)  CORPUS="$TIMIT_CORPUS_ROOT";  STIM="$TIMIT_STIMULI_CSV";  WAVS="$TIMIT_WAV_DIR" ;;
     *) echo "unknown preset '$PRESET' (korean|timit)" >&2; exit 1 ;;
 esac
-for p in "$CORPUS/TRAIN" "$CORPUS/TEST" "$STIM"; do
+if [[ "$PRESET" == "korean" ]]; then
+    REQUIRED=("$CORPUS/phonemes.csv" "$CORPUS/label-TextGrid" "$STIM")   # Seoul: no TRAIN/TEST
+else
+    REQUIRED=("$CORPUS/TRAIN" "$CORPUS/TEST" "$STIM")
+fi
+for p in "${REQUIRED[@]}"; do
     [[ -e "$p" ]] || { echo "missing: $p  (edit slurm/config.sh)" >&2; exit 1; }
 done
 
@@ -58,11 +63,12 @@ python run_pipeline.py --preset "$PRESET" --corpus-root "$CORPUS" \
 
 echo "== [2/3] sanity checks: held-out accuracy + context leakage"
 python sanity_check.py --preset "$PRESET" --corpus-root "$CORPUS" \
-    --models "$OUT/layer_classifiers.joblib" "${MODEL_ARG[@]}" \
+    --models "$OUT/layer_classifiers.joblib" --out "$OUT/sanity" "${MODEL_ARG[@]}" \
     | tee "$OUT/sanity_check.log"
 
 echo "== [3/3] plots"
-python plot_cue_weights.py "$OUT/cue_weights_by_layer.csv"
-python plot_cue_weights.py "$OUT/cue_weights_by_layer.csv" --absolute
+# layers whose held-out accuracy (from step 2) is too low are hatched, not drawn
+python plot_cue_weights.py "$OUT/cue_weights_by_layer.csv" --layer-accuracy "$OUT/sanity"
+python plot_cue_weights.py "$OUT/cue_weights_by_layer.csv" --layer-accuracy "$OUT/sanity" --absolute
 
 echo "== done $(date). Results in $PROJECT_DIR/$OUT"

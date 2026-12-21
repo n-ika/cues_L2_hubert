@@ -9,26 +9,37 @@ PIPELINE_PRESET environment variable (default: korean).
 Corpus layout (TIMIT or TIMIT-like):  <root>/<SPLIT>/.../<speaker>/<utt>.{WAV,PHN,WRD}
 with .PHN/.WRD lines '<start_sample> <end_sample> <label>'.
 
-!! The Korean phone labels are PLACEHOLDERS. Replace them with the labels your
-!! corpus actually uses before running the korean preset.
+Korean = Seoul Corpus. Its phone labels were checked against the corpus's own
+phoneme inventory: lenis p0, fortis pp, aspirated ph (labials only, to match
+the /pu/ stimuli). The corpus has ONE label per stop (no separate closure or
+VOT annotation): the segment comes from Viterbi alignment + hand correction.
+
+WORD_INITIAL_ONLY can be overridden without editing this file:
+    PIPELINE_WORD_INITIAL=true|false   (or --word-initial on the scripts)
 """
+import hashlib
+import json
 import os
 from pathlib import Path
 
 PRESETS = {
     # ------------------------------------------------------------------
     "korean": dict(
+        CORPUS_FORMAT="seoul",
         MODEL_NAME="team-lucid/hubert-base-korean",
         # category -> list of (closure label, release label)
         STOPS={
-            "lenis":     [("pcl", "p")],     # /p/   PLACEHOLDER labels
-            "fortis":    [("ppcl", "pp")],   # /p*/  PLACEHOLDER labels
-            "aspirated": [("phcl", "ph")],   # /ph/  PLACEHOLDER labels
+            "lenis":     ["p0"],     # /p/
+            "fortis":    ["pp"],     # /p*/
+            "aspirated": ["ph"],     # /ph/
         },
         CLASSES=["aspirated", "fortis", "lenis"],
-        VOWELS={                             # PLACEHOLDER: edit to your phone set
-            "a", "eo", "o", "u", "eu", "i", "e", "ae", "oe", "wi",
-            "ya", "yeo", "yo", "yu", "ye", "yae", "wa", "wo", "we", "wae", "ui",
+        # Every vowel/glide-vowel label in the Seoul phoneme inventory.
+        # ("oo" = ㅗ was missing before; "uu" was listed twice.)
+        VOWELS={
+            "ii", "ee", "aa", "xx", "vv", "oo", "uu",
+            "ye", "ya", "yv", "yu", "yo",
+            "wi", "we", "wa", "wv", "xi",
         },
         # f0 contrast lives word/phrase-initially (medial lenis stops are voiced)
         WORD_INITIAL_ONLY=True,
@@ -42,6 +53,7 @@ PRESETS = {
     ),
     # ------------------------------------------------------------------
     "timit": dict(
+        CORPUS_FORMAT="timit",
         MODEL_NAME="facebook/hubert-base-ls960",
         STOPS={
             "b": [("bcl", "b")],
@@ -55,7 +67,7 @@ PRESETS = {
         },
         # Same as the original TIMIT pipeline. Note: with False, /p/ in /sp/
         # clusters (unaspirated) is included as 'p'.
-        WORD_INITIAL_ONLY=False,
+        WORD_INITIAL_ONLY=True,
         # One pair: P(p | b or p) == P(p). Same as the paper's English glm,
         # where choice 1 = voiceless.
         PAIRS={"voicing": ("b", "p")},
@@ -83,6 +95,15 @@ CLASSES = _p["CLASSES"]       # fixed column order of probabilities
 VOWELS = _p["VOWELS"]
 REQUIRE_CLOSURE = True        # drop releases with no closure label before them
 WORD_INITIAL_ONLY = _p["WORD_INITIAL_ONLY"]
+_wi = os.environ.get("PIPELINE_WORD_INITIAL", "").strip().lower()
+if _wi in ("true", "1", "yes"):
+    WORD_INITIAL_ONLY = True
+elif _wi in ("false", "0", "no"):
+    WORD_INITIAL_ONLY = False
+elif _wi:
+    raise ValueError(f"PIPELINE_WORD_INITIAL must be true or false, got '{_wi}'")
+CORPUS_FORMAT = _p["CORPUS_FORMAT"]
+
 
 # --- analysis window ---------------------------------------------------
 # Every unit = closure onset -> release end (= voicing onset) + exactly
@@ -100,3 +121,22 @@ PAIRS = _p["PAIRS"]
 
 # --- misc --------------------------------------------------------------
 CACHE_DIR = Path("cache")
+
+
+def extraction_signature(model_name=None):
+    """Short hash of everything that changes WHICH tokens are extracted or HOW
+    they are pooled. It is part of the cache file name, so editing STOPS,
+    VOWELS, the window, or the word-initial switch can never silently reuse
+    stale cached features (no manual cache deletion needed)."""
+    payload = dict(
+        corpus=CORPUS_FORMAT,
+        model=model_name or MODEL_NAME,
+        stops={k: sorted(map(str, v)) for k, v in STOPS.items()},
+        vowels=sorted(VOWELS),
+        require_closure=REQUIRE_CLOSURE,
+        word_initial_only=WORD_INITIAL_ONLY,
+        vowel_window_s=VOWEL_WINDOW_S,
+        require_full_vowel_window=REQUIRE_FULL_VOWEL_WINDOW,
+    )
+    blob = json.dumps(payload, sort_keys=True).encode()
+    return hashlib.sha1(blob).hexdigest()[:10]

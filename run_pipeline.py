@@ -1,8 +1,11 @@
 """Full pipeline: corpus -> per-layer classifiers -> stimuli -> cue weights.
 
 Usage:
-    python run_pipeline.py --preset korean --corpus-root /path/to/korean_corpus \
+    python run_pipeline.py --preset korean --corpus-root /path/to/seoul-corpus \
         --stimuli-csv stimuli.csv [--wav-dir stimuli_wavs] [--out-dir results]
+        # corpus root = folder with phonemes.csv, sound-flac/, label-TextGrid/
+        # [--annotation-csv F] [--textgrid-dir D] to point at them explicitly
+        # [--word-initial true|false] overrides the preset
     python run_pipeline.py --preset timit --corpus-root /path/to/TIMIT \
         --stimuli-csv stimuli.csv [--wav-dir stimuli_wavs] [--out-dir results_timit]
 """
@@ -14,29 +17,37 @@ from pathlib import Path
 def main(args):
     # config reads the preset at import time, so set it before importing anything
     os.environ["PIPELINE_PRESET"] = args.preset
+    if args.word_initial:
+        os.environ["PIPELINE_WORD_INITIAL"] = args.word_initial
     import joblib
     import pandas as pd
 
     from classify import predict_proba_by_layer, train_layer_classifiers
-    from config import CLASSES, MODEL_NAME, TRAIN_SPLIT
-    from cue_weights import prob_col, weights_by_layer, wide_table
+    from config import CORPUS_FORMAT, CLASSES, MODEL_NAME, TRAIN_SPLIT, WORD_INITIAL_ONLY
+    from cue_weights import multinomial_weights_by_layer, prob_col, weights_by_layer, wide_table
     from dataset import build_dataset, labels
     from encoder import HubertEncoder
     from stimuli import add_standardized_cues, encode_stimuli, load_stimulus_table
 
     out = Path(args.out_dir)
     out.mkdir(exist_ok=True, parents=True)
-    encoder = HubertEncoder(args.model or MODEL_NAME)
-    print(f"preset={args.preset}  model={encoder.model_name}  classes={CLASSES}")
+    encoder = HubertEncoder(args.model or MODEL_NAME, device=args.device)
+    print("===== model loaded ===== ")
+    print(encoder)
+    print(f"preset={args.preset}  model={encoder.model_name}  classes={CLASSES}  "
+          f"device={encoder.device}  word_initial_only={WORD_INITIAL_ONLY}")
 
-    # Steps 1-3: encode corpus, extract stop + 40 ms vowel units, pool over time
-    X_train, meta_train = build_dataset(args.corpus_root, TRAIN_SPLIT, encoder)
+    # Steps 1-3: encode corpus, extract stop + 40 ms vowel units, pool over time    
+    # (Seoul has no train split: all speakers are used for training.)
+    X_train, meta_train = build_dataset(
+        args.corpus_root, TRAIN_SPLIT, encoder, CORPUS_FORMAT, args.out_dir,
+        annotation_csv=args.annotation_csv, textgrid_dir=args.textgrid_dir)
     y_train = labels(meta_train)
     print(f"{TRAIN_SPLIT} tokens: {len(y_train)}  "
           + ", ".join(f"{c}={(y_train == c).sum()}" for c in CLASSES))
 
     # Step 4: one classifier per layer (binary or multinomial)
-    models = train_layer_classifiers(X_train, y_train, meta_train["speaker"])
+    models = train_layer_classifiers(X_train, y_train, meta_train["speaker"], n_jobs=args.n_jobs)
     joblib.dump(models, out / "layer_classifiers.joblib")
 
     # Step 5: encode stimuli, pool, classify
@@ -57,8 +68,19 @@ def main(args):
     wide = wide_table(weights)
     wide.to_csv(out / "cue_weights_by_layer_wide.csv", index=False)
     print(wide.round(2).to_string(index=False))
+
+    # Paper's GROUP analysis (3.1.3): one multinomial logit, first class alphabetically
+    # (Aspirated for Korean, b for English) as the reference. Written alongside, not
+    # instead of, the pairwise individual-level table above.
+    multi = multinomial_weights_by_layer(long_df)
+    multi.to_csv(out / "cue_weights_multinomial_by_layer.csv", index=False)
+    dropped = sorted(set(",".join(weights["cues_dropped"].fillna("")).split(",")) - {""})
+    if dropped:
+        print(f"\nCue(s) {dropped} do not vary in these stimuli: not in the GLMs, weights are NaN.")
     if not weights["converged"].all():
         print("\nNot converged:\n", weights.loc[~weights["converged"], ["layer", "pair"]])
+    print("\nNext: run sanity_check.py, then plot_cue_weights.py --layer-accuracy <sanity output> "
+          "to mark layers whose held-out accuracy is too low to interpret.")
 
 
 if __name__ == "__main__":
@@ -70,6 +92,12 @@ if __name__ == "__main__":
     ap.add_argument("--wav-dir", default=None)
     ap.add_argument("--out-dir", default="results")
     ap.add_argument("--model", default=None, help="override the preset's HuBERT checkpoint")
+    ap.add_argument("--annotation-csv", default=None, help="Seoul: phonemes.csv (default: in corpus root)")
+    ap.add_argument("--textgrid-dir", default=None, help="Seoul: label-TextGrid folder (default: in corpus root)")
+    ap.add_argument("--word-initial", choices=["true", "false"], default=None,
+                    help="override the preset's WORD_INITIAL_ONLY")
+    ap.add_argument("--device", default=None, help="cpu / cuda (default: cuda if available)")
+    ap.add_argument("--n-jobs", type=int, default=None, help="CPU workers for the classifier CV")
     ap.add_argument("--unweighted", action="store_true",
                     help="3-way only: weight stimuli equally instead of by p_A + p_B")
     main(ap.parse_args())

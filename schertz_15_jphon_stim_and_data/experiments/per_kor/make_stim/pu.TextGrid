@@ -1,0 +1,29 @@
+File type = "ooTextFile"
+Object class = "TextGrid"
+
+xmin = 0 
+xmax = 0.568140589569161 
+tiers? <exists> 
+size = 1 
+item []: 
+    item [1]:
+        class = "TextTier" 
+        name = "1" 
+        xmin = 0 
+        xmax = 0.568140589569161 
+        points: size = 5 
+        points [1]:
+            number = 0.070280227853386 
+            mark = "start_asp" 
+        points [2]:
+            number = 0.12722556390977444 
+            mark = "end_asp" 
+        points [3]:
+            number = 0.26792284435141583 
+            mark = "end_v1" 
+        points [4]:
+            number = 0.4595635413585724 
+            mark = "end_v1" 
+        points [5]:
+            number = 0.5147991577583414 
+            mark = "end" 

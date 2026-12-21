@@ -1,0 +1,239 @@
+File type = "ooTextFile"
+Object class = "TextGrid"
+
+xmin = 0 
+xmax = 86.09959183673469 
+tiers? <exists> 
+size = 1 
+item []: 
+    item [1]:
+        class = "TextTier" 
+        name = "words" 
+        xmin = 0 
+        xmax = 86.09959183673469 
+        points: size = 75 
+        points [1]:
+            number = 6.2082867594279065 
+            mark = "start_asp" 
+        points [2]:
+            number = 6.294034681357205 
+            mark = "end_asp" 
+        points [3]:
+            number = 6.628839176696319 
+            mark = "" 
+        points [4]:
+            number = 7.870754794371642 
+            mark = "start_asp" 
+        points [5]:
+            number = 7.882087889256924 
+            mark = "end_asp" 
+        points [6]:
+            number = 8.225074326026707 
+            mark = "end" 
+        points [7]:
+            number = 9.697612895436615 
+            mark = "start_asp" 
+        points [8]:
+            number = 9.712754435107376 
+            mark = "end_asp" 
+        points [9]:
+            number = 10.05610657596372 
+            mark = "end" 
+        points [10]:
+            number = 11.60345804988662 
+            mark = "start_asp" 
+        points [11]:
+            number = 11.688235888950175 
+            mark = "end_asp" 
+        points [12]:
+            number = 12.000248173343412 
+            mark = "end" 
+        points [13]:
+            number = 13.536977943237936 
+            mark = "start_asp" 
+        points [14]:
+            number = 13.651747350102832 
+            mark = "end_asp" 
+        points [15]:
+            number = 13.992437641723356 
+            mark = "end" 
+        points [16]:
+            number = 15.529864425029643 
+            mark = "start_asp" 
+        points [17]:
+            number = 15.627195889108332 
+            mark = "end_asp" 
+        points [18]:
+            number = 15.962925170068027 
+            mark = "end" 
+        points [19]:
+            number = 17.59983815746531 
+            mark = "start_asp" 
+        points [20]:
+            number = 17.614477450239356 
+            mark = "end_asp" 
+        points [21]:
+            number = 17.99781859410431 
+            mark = "end" 
+        points [22]:
+            number = 23.56801124284364 
+            mark = "start_asp" 
+        points [23]:
+            number = 23.593236102521818 
+            mark = "end_asp" 
+        points [24]:
+            number = 23.95489804877885 
+            mark = "end" 
+        points [25]:
+            number = 26.505476618386083 
+            mark = "start_asp" 
+        points [26]:
+            number = 26.587095715479176 
+            mark = "end_asp" 
+        points [27]:
+            number = 26.89682823129252 
+            mark = "end" 
+        points [28]:
+            number = 30.690397303196136 
+            mark = "start_asp" 
+        points [29]:
+            number = 30.74618653258405 
+            mark = "end_asp" 
+        points [30]:
+            number = 31.059726001511716 
+            mark = "end" 
+        points [31]:
+            number = 34.61111143895131 
+            mark = "start_asp" 
+        points [32]:
+            number = 34.65620634920634 
+            mark = "end_asp" 
+        points [33]:
+            number = 34.94502267573696 
+            mark = "end" 
+        points [34]:
+            number = 38.749101409101996 
+            mark = "start_asp" 
+        points [35]:
+            number = 38.76672570177496 
+            mark = "end_asp" 
+        points [36]:
+            number = 39.081188964474684 
+            mark = "end" 
+        points [37]:
+            number = 55.798626221347135 
+            mark = "start_asp" 
+        points [38]:
+            number = 55.813326614596455 
+            mark = "end_asp" 
+        points [39]:
+            number = 56.133548752834464 
+            mark = "end" 
+        points [40]:
+            number = 57.82246453615247 
+            mark = "start_asp" 
+        points [41]:
+            number = 57.877624716553285 
+            mark = "end_asp" 
+        points [42]:
+            number = 58.197435374149656 
+            mark = "end" 
+        points [43]:
+            number = 61.79672368460916 
+            mark = "start_asp" 
+        points [44]:
+            number = 61.81092808551992 
+            mark = "end_asp" 
+        points [45]:
+            number = 62.157320483749054 
+            mark = "end_asp" 
+        points [46]:
+            number = 63.80454484297382 
+            mark = "start_asp" 
+        points [47]:
+            number = 63.81884724981438 
+            mark = "end_asp" 
+        points [48]:
+            number = 64.12933938019653 
+            mark = "end" 
+        points [49]:
+            number = 65.70747606377891 
+            mark = "start_asp" 
+        points [50]:
+            number = 65.809661342798 
+            mark = "end_asp" 
+        points [51]:
+            number = 66.0982940287226 
+            mark = "end" 
+        points [52]:
+            number = 67.68700035930478 
+            mark = "start_asp" 
+        points [53]:
+            number = 67.78860510373303 
+            mark = "end_asp" 
+        points [54]:
+            number = 68.07440923737917 
+            mark = "end" 
+        points [55]:
+            number = 69.77277910823815 
+            mark = "start_asp" 
+        points [56]:
+            number = 69.84332395509645 
+            mark = "end_asp" 
+        points [57]:
+            number = 70.11541228612658 
+            mark = "end" 
+        points [58]:
+            number = 71.7619387857312 
+            mark = "start_asp" 
+        points [59]:
+            number = 71.84723268794698 
+            mark = "end_asp" 
+        points [60]:
+            number = 72.11269662250866 
+            mark = "end" 
+        points [61]:
+            number = 73.79236416785528 
+            mark = "start_asp" 
+        points [62]:
+            number = 73.81626635269492 
+            mark = "end_asp" 
+        points [63]:
+            number = 74.10155328798187 
+            mark = "end" 
+        points [64]:
+            number = 75.74570802122281 
+            mark = "start_asp" 
+        points [65]:
+            number = 75.7981898961135 
+            mark = "end_asp" 
+        points [66]:
+            number = 76.08276502267574 
+            mark = "end" 
+        points [67]:
+            number = 79.71496455609079 
+            mark = "start_asp" 
+        points [68]:
+            number = 79.7885963718821 
+            mark = "end_asp" 
+        points [69]:
+            number = 80.04720129077273 
+            mark = "end" 
+        points [70]:
+            number = 81.90118840144696 
+            mark = "start_asp" 
+        points [71]:
+            number = 81.95060846560847 
+            mark = "end_asp" 
+        points [72]:
+            number = 82.22587301587302 
+            mark = "end" 
+        points [73]:
+            number = 84.45673103475791 
+            mark = "start_asp" 
+        points [74]:
+            number = 84.52642857142858 
+            mark = "end_asp" 
+        points [75]:
+            number = 84.78083833533414 
+            mark = "end" 

@@ -14,13 +14,23 @@ CONV_STRIDE = 320
 CONV_RECEPTIVE_FIELD = 400
 
 
-def load_audio(path, sr=SAMPLE_RATE):
-    """Read a wav (RIFF or NIST sphere), mix to mono, resample to `sr`."""
-    wav, file_sr = sf.read(str(path), dtype="float32", always_2d=True)
+def load_audio(path, sr=SAMPLE_RATE, start_s=None, end_s=None):
+    """Read a wav / flac / NIST sphere file, mix to mono, resample to `sr`.
+
+    start_s / end_s (seconds, in the file's own timeline) read only that slice.
+    Used for corpora distributed as long recordings (Seoul: 10-minute flac
+    files) where tokens are defined per utterance. The returned waveform starts
+    at start_s, so token times must be expressed relative to start_s.
+    """
+    info = sf.info(str(path))
+    file_sr = int(info.samplerate)
+    first = 0 if start_s is None else max(0, int(round(start_s * file_sr)))
+    last = None if end_s is None else min(info.frames, int(round(end_s * file_sr)))
+    wav, _ = sf.read(str(path), start=first, stop=last, dtype="float32", always_2d=True)
     wav = wav.mean(axis=1)
     if file_sr != sr:
-        g = gcd(int(file_sr), sr)
-        wav = resample_poly(wav, sr // g, int(file_sr) // g).astype(np.float32)
+        g = gcd(file_sr, sr)
+        wav = resample_poly(wav, sr // g, file_sr // g).astype(np.float32)
     return wav
 
 
@@ -53,7 +63,8 @@ def _load_model(model_name):
 class HubertEncoder:
     def __init__(self, model_name=MODEL_NAME, device=None):
         self.model_name = model_name
-        self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+        # GPU when available (was hard-coded to CPU); pass device="cpu" to force it.
+        self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
         self.extractor = _load_feature_extractor(model_name)
         self.model = _load_model(model_name).to(self.device).eval()
 
@@ -67,4 +78,4 @@ class HubertEncoder:
         inputs = self.extractor(wav, sampling_rate=SAMPLE_RATE, return_tensors="pt")
         out = self.model(inputs.input_values.to(self.device), output_hidden_states=True)
         hidden = torch.stack(out.hidden_states, dim=0)[:, 0]   # drop batch dim
-        return hidden.cpu().numpy()
+        return hidden.float().cpu().numpy()

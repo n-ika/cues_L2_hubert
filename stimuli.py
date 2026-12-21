@@ -35,16 +35,33 @@ def load_stimulus_table(csv_path, wav_dir=None):
     return df
 
 
-def add_standardized_cues(df):
+def add_standardized_cues(df, rel_tol=1e-9):
     """z-score each raw cue over the whole stimulus set -> *_z columns.
     Same as the R code: (x - mean(x)) / sd(x), sd with n-1, computed on the
-    full 3-way set before any pairwise subsetting."""
+    full 3-way set before any pairwise subsetting.
+
+    A cue that does not vary (e.g. closure in the Beer/Pier set) cannot have a
+    weight. It is detected from the RANGE, not from sd == 0: the sd of a column
+    of identical floats is ~1e-19 (rounding in the mean), not 0, so an sd test
+    lets it through and z-scoring turns it into a constant ~0.99 column that is
+    collinear with the intercept (arbitrary betas). Such a cue gets NaN in its
+    *_z column; cue_weights.py leaves it out of the GLM and reports NaN, like
+    the paper's R code (cdur_norm = 0 where closure was not manipulated)."""
     df = df.copy()
+    constant = []
     for raw, z in zip(RAW_CUES, CUE_COLS):
-        sd = df[raw].std(ddof=1)
-        if not np.isfinite(sd) or sd == 0:
-            raise ValueError(f"Cue '{raw}' does not vary across stimuli; cannot estimate its weight.")
-        df[z] = (df[raw] - df[raw].mean()) / sd
+        x = df[raw].astype(float)
+        spread = x.max() - x.min()
+        if not np.isfinite(spread) or spread <= rel_tol * max(abs(x).max(), 1e-12):
+            constant.append(raw)
+            df[z] = np.nan
+            continue
+        df[z] = (x - x.mean()) / x.std(ddof=1)
+    if constant:
+        print(f"[stimuli] cue(s) {constant} do not vary across stimuli: left out of "
+              f"the cue-weight GLMs (weights reported as NaN)")
+    if len(constant) == len(RAW_CUES):
+        raise ValueError("None of the cues varies across stimuli; cannot estimate any weight.")
     return df
 
 

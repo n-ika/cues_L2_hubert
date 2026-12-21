@@ -1,4 +1,6 @@
-preset=timit  model=facebook/hubert-base-ls960  classes=['b', 'p']
+===== model loaded ===== 
+<encoder.HubertEncoder object at 0x146e58806b90>
+preset=timit  model=facebook/hubert-base-ls960  classes=['b', 'p']  device=cuda  word_initial_only=False
 TRAIN tokens: 2291  b=1092, p=1199
   trained layer 0
   trained layer 1
@@ -13,17 +15,22 @@ TRAIN tokens: 2291  b=1092, p=1199
   trained layer 10
   trained layer 11
   trained layer 12
+[stimuli] cue(s) ['closure'] do not vary across stimuli: left out of the cue-weight GLMs (weights reported as NaN)
  layer  voicing_vot  voicing_f0  voicing_closure
-     0         2.94        0.99             0.95
-     1         1.28       -0.84            -0.03
-     2         0.59       -0.34             0.16
-     3        -0.02       -0.18            -1.50
-     4         0.54        0.03             0.04
-     5         0.55       -0.29            -0.93
-     6         0.37       -0.50            -0.07
-     7         1.14       -0.49            -1.05
-     8         1.49       -0.47            -0.27
-     9         1.09       -0.67            -1.15
-    10         0.63       -0.44             0.14
-    11         0.34       -0.42            -0.23
-    12         0.46       -0.38             0.47
+     0         2.94        0.99              NaN
+     1         1.28       -0.84              NaN
+     2         0.59       -0.34              NaN
+     3        -0.02       -0.18              NaN
+     4         0.54        0.03              NaN
+     5         0.55       -0.29              NaN
+     6         0.37       -0.50              NaN
+     7         1.14       -0.49              NaN
+     8         1.49       -0.47              NaN
+     9         1.09       -0.67              NaN
+    10         0.63       -0.44              NaN
+    11         0.34       -0.42              NaN
+    12         0.46       -0.38              NaN
+
+Cue(s) ['closure'] do not vary in these stimuli: not in the GLMs, weights are NaN.
+
+Next: run sanity_check.py, then plot_cue_weights.py --layer-accuracy <sanity output> to mark layers whose held-out accuracy is too low to interpret.
