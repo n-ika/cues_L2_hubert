@@ -1,0 +1,19 @@
+English tokens (team-lucid/hubert-base-korean): TRAIN 1306 (b=795, p=511, 438 speakers), TEST 582 (164 speakers)
+Korean base tokens: 8701 of 9396 (voiced=['lenis'], voiceless=['aspirated']; left out: ['fortis']); b=7532, p=1169
+conditions: [('korean_only', 0, 1), ('english_only', 25, 10), ('english_only', 100, 10), ('english_only', 400, 10), ('english_only', 1306, 1), ('korean_plus_english', 25, 10), ('korean_plus_english', 100, 10), ('korean_plus_english', 400, 10), ('korean_plus_english', 1306, 1)]
+fitting 63 classifier sets x 13 layers (C=0.01) ...
+done in 30s
+
+English held-out balanced accuracy (mean over draws), best layer per condition:
+           training  n_tokens  layer  english_test_bal_acc
+       english_only        25      8                 0.940
+       english_only       100      8                 0.970
+       english_only       400      7                 0.980
+       english_only      1306      6                 0.987
+        korean_only         0     10                 0.724
+korean_plus_english        25      2                 0.772
+korean_plus_english       100      8                 0.859
+korean_plus_english       400      7                 0.915
+korean_plus_english      1306      6                 0.952
+
+wrote results_korean_l2_dose/cue_weights_by_dose.csv, dose_accuracy.csv, dose_summary.csv, dose_decisions_mean.csv

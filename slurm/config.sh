@@ -29,6 +29,11 @@ KOREAN_CORPUS_ROOT="/projects/jurovlab/corpora/seoul-corpus/"       # Seoul corp
 KOREAN_STIMULI_CSV="/projects/jurovlab/korean/stim_kor/metadata.csv"  # CSV with relative paths to WAVs
 KOREAN_WAV_DIR="/projects/jurovlab/korean/stim_kor/"     # "" if CSV has absolute paths
 
+# L2 test: the SAME Korean model/classifiers, tested on the ENGLISH /pa/ stimuli (b/p continuum).
+# stim_eng/metadata.csv has the same columns as the Korean one; its wav column is relative.
+ENG_STIMULI_CSV="/projects/jurovlab/korean/stim_eng/metadata.csv"
+ENG_WAV_DIR="/projects/jurovlab/korean/stim_eng/"
+
 TIMIT_CORPUS_ROOT="/projects/jurovlab/corpora/timit/TIMIT/"                # has TRAIN/ and TEST/
 TIMIT_STIMULI_CSV="/projects/jurovlab/korean/beer_pier_stimuli/metadata.csv"
 TIMIT_WAV_DIR="/projects/jurovlab/korean/beer_pier_stimuli"
@@ -36,6 +41,20 @@ TIMIT_WAV_DIR="/projects/jurovlab/korean/beer_pier_stimuli"
 # Use a different HuBERT checkpoint (HF name or local folder) for both
 # pipeline and sanity check. "" = the preset's default model.
 MODEL_OVERRIDE=""
+
+# L2 (Korean model on English /pa/): which Korean categories count as English /b/ and /p/.
+# Comma separated; "" = default (voiced = lenis, voiceless = aspirated, fortis left out).
+# e.g. L2_VOICELESS="fortis,aspirated"
+L2_VOICED=""
+L2_VOICELESS=""
+
+# L2 experience sweep (experiment korean_l2_dose): the Korean model with a /b/-/p/ regression
+# trained on N English (TIMIT) tokens. DOSES = N values, "all" = every TIMIT TRAIN token;
+# 0 = Korean categories only. Each dose below "all" is drawn L2_DRAWS times (random tokens,
+# speakers mixed). L2_C = the same regularisation for every condition.
+L2_DOSES="0,25,100,400,all"
+L2_DRAWS=10
+L2_C=0.01
 
 # Extra flags for run_pipeline.py, e.g. "--unweighted"
 EXTRA_PIPELINE_ARGS=""

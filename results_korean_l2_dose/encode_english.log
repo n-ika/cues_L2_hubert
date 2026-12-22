@@ -1,0 +1,4 @@
+TIMIT tokens with team-lucid/hubert-base-korean  (word_initial_only=True)
+  TRAIN: 1306 tokens, b=795, p=511, 438 speakers
+  TEST: 582 tokens, b=367, p=215, 164 speakers
+saved results_korean_l2_dose/english_tokens_koreanhubert.joblib

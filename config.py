@@ -50,6 +50,14 @@ PRESETS = {
             "for_asp": ("aspirated", "fortis"),
             "len_asp": ("aspirated", "lenis"),
         },
+        # L2: this Korean model judging the ENGLISH /pa/ continuum (b-p). The model only knows
+        # Korean categories, so its decision is mapped onto the English contrast:
+        #   voiced (/b/) = lenis, voiceless (/p/) = aspirated, fortis left out.
+        # Left-out classes drop out the same way the third class does in the pairwise
+        # Korean analysis: P(p) = p_asp / (p_len + p_asp), weighted by p_len + p_asp.
+        # Override with run_pipeline.py --voiced / --voiceless (e.g. --voiceless fortis,aspirated).
+        L2_VOICING_MAP={"b": ["lenis"], "p": ["aspirated"]},
+        L2_PAIRS={"voicing": ("b", "p")},       # (reference, modelled), as the English human glm
     ),
     # ------------------------------------------------------------------
     "timit": dict(
@@ -118,6 +126,8 @@ RAW_CUES = ["vot", "f0", "closure"]          # raw stimulus columns
 CUE_COLS = ["vot_z", "f0_z", "closure_z"]    # z-scored over the stimulus set
 CUE_NAMES = ["vot", "f0", "closure"]         # output names, same order
 PAIRS = _p["PAIRS"]
+L2_VOICING_MAP = _p.get("L2_VOICING_MAP")     # None for presets without an L2 test
+L2_PAIRS = _p.get("L2_PAIRS")
 
 # --- misc --------------------------------------------------------------
 CACHE_DIR = Path("cache")

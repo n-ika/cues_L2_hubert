@@ -1,6 +1,7 @@
 #!/bin/bash
-# Re-make the plots for ONE preset from existing results (CPU only, a minute or two):
+# Re-make the plots for ONE experiment from existing results (CPU only, a minute or two):
 #     sbatch slurm/plot.sbatch korean
+#     sbatch slurm/plot.sbatch korean_l2
 #     sbatch slurm/plot.sbatch timit
 #
 #SBATCH --job-name=hubert-plots
@@ -10,16 +11,8 @@
 #SBATCH --output=logs/%x_%j.out
 #SBATCH --error=logs/%x_%j.out
 
-# --- SLURM resources (used by submit_all.sh; override the #SBATCH defaults) -
-JOB_PARTITION="jurov"        # e.g. gpu ; "" = cluster default
-JOB_ACCOUNT="jurovlab"          # e.g. my_lab ; "" = none
-JOB_TIME="08:00:00"
-JOB_GPUS="1"            # 0 runs on CPU (slow but works)
-JOB_CPUS="4"
-JOB_MEM="32G"
-
 set -euo pipefail
-PRESET="${1:?usage: sbatch slurm/plot.sbatch <korean|timit>}"
+EXPERIMENT="${1:?usage: sbatch slurm/plot.sbatch <korean|korean_l2|timit>}"
 
 # SLURM copies this script elsewhere: find the project via the submit dir.
 CONFIG="${SLURM_SUBMIT_DIR:-$(pwd)}/slurm/config.sh"
@@ -30,5 +23,5 @@ source "$CONFIG"
 activate_env
 cd "$PROJECT_DIR"
 mkdir -p logs
-export PIPELINE_PRESET="$PRESET" PYTHONUNBUFFERED=1
-bash slurm/plot_all.sh "$PRESET"
+export PYTHONUNBUFFERED=1
+bash slurm/plot_all.sh "$EXPERIMENT"

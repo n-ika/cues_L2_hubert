@@ -59,6 +59,16 @@ def load_or_train(path, X, y, groups):
         return models
 
 
+def check_classifiers(models, classes):
+    """Guard for reused classifiers: one fitted model per layer, same class set."""
+    if not len(models):
+        raise ValueError("no classifiers in the file")
+    for k, m in enumerate(models):
+        if sorted(map(str, m.classes_)) != sorted(classes):
+            raise ValueError(f"layer {k} classifier has classes {list(m.classes_)}, expected "
+                             f"{classes}: the file was trained with another preset")
+
+
 def predict_proba_by_layer(models, X):
     """-> (n_items, n_layers+1, n_classes) array, last axis in CLASSES order."""
     out = []

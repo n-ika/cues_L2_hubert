@@ -78,7 +78,7 @@ def _draw_human(ax, hpair, cues, metric, band, xlim):
 
 
 def plot(weights, absolute=False, show_uninterpretable=False, metric=None,
-         human=None, human_band="sd"):
+         human=None, human_band="sd", title=None):
     """Layers whose held-out accuracy is below the threshold are marked as not
     interpretable: hatched band, no line (dashed grey ghost line with
     show_uninterpretable). Layer accuracy is printed under each tick."""
@@ -87,7 +87,7 @@ def plot(weights, absolute=False, show_uninterpretable=False, metric=None,
     metric = metric or ("abs" if absolute else "beta")
     n_human = 0
     pairs = list(dict.fromkeys(weights["pair"]))          # keep file order
-    fig, axes = plt.subplots(1, len(pairs), figsize=(4.2 * len(pairs) + 0.6, 3.9),
+    fig, axes = plt.subplots(1, len(pairs), figsize=(max(4.2 * len(pairs) + 0.6, 8.0), 3.9),
                              sharey=True, squeeze=False)
     axes = axes[0]
     label_ends = []
@@ -183,7 +183,7 @@ def plot(weights, absolute=False, show_uninterpretable=False, metric=None,
         labels.append(f"human listeners (mean ± {'SD' if human_band == 'sd' else 'SE'}, "
                       f"n={n_human}); lines = layers")
     fig.legend(handles, labels, loc="upper right", ncol=len(handles), frameon=False,
-               fontsize=9, bbox_to_anchor=(1, 1.0))
+               fontsize=9, bbox_to_anchor=(1, 0.93 if title else 1.0))
 
     note = None
     if any_flagged and "layer_threshold" in weights:
@@ -196,7 +196,11 @@ def plot(weights, absolute=False, show_uninterpretable=False, metric=None,
         note = "Layer accuracy not checked: pass --layer-accuracy to mark uninterpretable layers."
     if note:
         fig.text(0.01, 0.01, note, fontsize=7.5, color=TEXT_2, ha="left", va="bottom")
-    fig.tight_layout(rect=(0, 0.04 if note else 0, 1, 0.93))
+    if title:
+        import textwrap
+        fig.suptitle(textwrap.fill(title, max(30, int(fig.get_figwidth() * 11))), x=0.01, y=0.995,
+                     ha="left", va="top", fontsize=10, color=TEXT)
+    fig.tight_layout(rect=(0, 0.04 if note else 0, 1, 0.93 if not title else 0.84))
     return fig
 
 
@@ -225,7 +229,7 @@ def main(args):
         "cue_weights_by_layer" + {"abs": "_abs", "rel": "_rel", "beta": ""}[metric]
         + ("_human" if human is not None else "") + ".png")
     fig = plot(weights, show_uninterpretable=args.show_uninterpretable, metric=metric,
-               human=human, human_band=args.human_band)
+               human=human, human_band=args.human_band, title=args.title)
     fig.savefig(out, dpi=200, facecolor="white")
     if out.suffix != ".pdf":
         fig.savefig(out.with_suffix(".pdf"), facecolor="white")
@@ -237,6 +241,7 @@ if __name__ == "__main__":
     ap.add_argument("csv", help="cue_weights_by_layer.csv from run_pipeline.py")
     ap.add_argument("-o", "--out", default=None)
     ap.add_argument("--absolute", action="store_true", help="plot |beta|")
+    ap.add_argument("--title", default=None, help="figure title")
     ap.add_argument("--relative", action="store_true",
                     help="plot each cue's share of the summed |beta| (scale-free)")
     ap.add_argument("--human", default=None,

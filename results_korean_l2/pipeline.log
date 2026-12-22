@@ -1,0 +1,21 @@
+===== model loaded ===== 
+<encoder.HubertEncoder object at 0x14d20e25f250>
+preset=korean  model=team-lucid/hubert-base-korean  classes=['aspirated', 'fortis', 'lenis']  device=cuda  word_initial_only=True
+reusing 13 per-layer classifiers from results_korean/layer_classifiers.joblib (trained on the corpus; not retrained)
+L2 contrast: voiced /b/ = ['lenis'], voiceless /p/ = ['aspirated']; left out: ['fortis']
+ layer  voicing_vot  voicing_f0  voicing_closure
+     0         0.93       -0.15            -0.62
+     1         1.01        0.39             0.31
+     2         0.96        0.23             0.89
+     3         0.83        0.65             0.84
+     4         0.89        0.63             0.53
+     5         0.74        0.96             1.04
+     6         0.52        0.99             1.27
+     7         0.88        1.15             2.11
+     8         1.24        1.58             1.20
+     9         0.96        1.35             1.37
+    10         0.75        0.89             1.20
+    11         1.24        1.05             1.23
+    12         1.02        0.81             1.66
+
+Next: run sanity_check.py, then plot_cue_weights.py --layer-accuracy <sanity output> to mark layers whose held-out accuracy is too low to interpret. plot_heatmaps.py draws the per-layer decision maps (VOT x f0).

@@ -93,12 +93,32 @@ def cue_shares(betas, names=CUE_NAMES):
     return {f"share_{n}": (v / tot if np.isfinite(v) and tot > 0 else np.nan) for n, v in a.items()}
 
 
-def weights_by_layer(long_df, layer_col="layer", weight_by_pair_mass=True):
+def collapse_classes(long_df, mapping, classes=CLASSES):
+    """Add p_<new> = sum of p_<old> over mapping[new] (e.g. {"b": ["lenis"], "p": ["aspirated"]}).
+    Classes that appear in no list are left out: their probability is simply not in
+    p_b + p_p, which is then the pair mass the GLM weights by. A class may be used once."""
+    used = [c for v in mapping.values() for c in v]
+    unknown = sorted(set(used) - set(classes))
+    if unknown:
+        raise ValueError(f"unknown class(es) {unknown}; the model's classes are {list(classes)}")
+    if len(used) != len(set(used)):
+        raise ValueError(f"a class is assigned to both sides: {mapping}")
+    out = long_df.copy()
+    for new, olds in mapping.items():
+        if not olds:
+            raise ValueError(f"nothing assigned to '{new}'")
+        out[prob_col(new)] = sum(out[prob_col(o)] for o in olds)
+    return out
+
+
+def weights_by_layer(long_df, layer_col="layer", weight_by_pair_mass=True, pairs=None):
     """long_df: one row per (stimulus, layer) with p_<class> and *_z cue columns.
+    pairs: {name: (reference, modelled)}, default config.PAIRS (L2 passes config.L2_PAIRS).
     -> one row per (layer, pair) with signed betas for each cue."""
+    pairs = pairs or PAIRS
     rows = []
     for layer, g in long_df.groupby(layer_col):
-        for pair, (ref, mod) in PAIRS.items():
+        for pair, (ref, mod) in pairs.items():
             betas, b0, ok, dev_expl = pairwise_glm(g, ref, mod, weight_by_pair_mass=weight_by_pair_mass)
             dropped = [n for n, c in zip(CUE_NAMES, CUE_COLS) if g[c].isna().any()]
             rows.append({
@@ -113,11 +133,12 @@ def weights_by_layer(long_df, layer_col="layer", weight_by_pair_mass=True):
     return pd.DataFrame(rows)
 
 
-def wide_table(weights, layer_col="layer"):
+def wide_table(weights, layer_col="layer", pairs=None):
     """Paper-style table: one row per layer, columns <pair>_<cue>."""
+    pairs = pairs or PAIRS
     w = weights.pivot(index=layer_col, columns="pair", values=CUE_NAMES)
     w.columns = [f"{pair}_{cue}" for cue, pair in w.columns]
-    order = [f"{p}_{c}" for p in PAIRS for c in CUE_NAMES]
+    order = [f"{p}_{c}" for p in pairs for c in CUE_NAMES]
     return w[order].reset_index()
 
 
