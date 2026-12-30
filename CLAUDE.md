@@ -23,6 +23,11 @@ Buckeye tokens, Korean model). The project's end products: human results, Korean
 results, Korean L2 dose results (+ the two ABX runs). `korean_l2` (Korean classifiers on
 English /pa/) was removed on purpose (2026-12-30).
 
+Human-likeness by layer (`human_similarity.py`): per-stimulus response r (147 stimuli, human
+pooled P(mod | pair), weighted by human pair trials; Korean per pair) and cosine of signed β
+vectors vs the listeners' mean β; listener bootstrap 95% band; split-half ceiling
+(Spearman-Brown, square-rooted, for r). L2: every dose, gate-failing layers hatched.
+
 ## Method decisions (settled; do not change without asking)
 - **Cue weighting follows the paper.** Korean: three separate two-way binomial GLMs (for_len,
   for_asp, len_asp), no interactions. English: one binary GLM. Cues are z-scored (n-1 sd) over the

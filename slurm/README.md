@@ -30,6 +30,13 @@ CPU only: `sbatch slurm/plot.sbatch korean_l2_dose`.
 
 Outputs: `results_<experiment>/` (CSVs, classifiers, logs, PNG/PDF plots), job logs in `logs/`.
 
+Human-likeness by layer (`human_similarity.py`, `plot_human_similarity.py`; run by the plot
+step of `korean` and `korean_l2_dose` when `HUMAN_PERCEPTION_FILE` is set): per layer (and per
+Korean pair / per dose), the correlation between the listeners' and the layer's response to
+each of the 147 stimuli, and the cosine between the layer's and the listeners' cue-weight
+vectors, with a listener-bootstrap band and a listener split-half ceiling. Output:
+`results_<experiment>/human_similarity_by_layer.csv/.png`.
+
 Category distance by layer: ABX on corpus tokens (no classifier):
 
        sbatch slurm/abx.sbatch korean                # L1: Korean model, Seoul tokens, 3 pairs

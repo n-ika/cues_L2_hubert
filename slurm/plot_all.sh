@@ -6,6 +6,7 @@
 #     bash slurm/plot_all.sh timit
 # Writes into results_<experiment>/ :
 #     cue_weights_by_layer{,_abs,_rel}{,_human}.png/.pdf
+#     human_similarity_by_layer.csv/.png/.pdf   (korean, korean_l2_dose; needs HUMAN_PERCEPTION_FILE)
 # Human data: the perception file has two tasks. pu_* (Korean /pu/, three-way) is drawn on the
 # Korean L1 plots; pa_* (English /pa/, b/p) on the L2 dose and TIMIT plots. They are told apart by pair
 # name (for_len/for_asp/len_asp vs voicing), so each plot only gets the matching listeners.
@@ -30,6 +31,10 @@ if [[ "$EXP" == "korean_l2_dose" ]]; then
     for VIEW in "" "--absolute" "--relative"; do
         python plot_dose.py "$OUT" "${HUMAN_ARG[@]}" $VIEW
     done
+    if [[ -n "${HUMAN_PERCEPTION_FILE:-}" ]]; then
+        python human_similarity.py "$EXP" --perception "$HUMAN_PERCEPTION_FILE" | tee "$OUT/human_similarity.log"
+        python plot_human_similarity.py "$OUT"
+    fi
     echo "plots in $PROJECT_DIR/$OUT"
     exit 0
 fi
@@ -70,4 +75,9 @@ for VIEW in "" "--absolute" "--relative"; do
     fi
 done
 
+# how much each layer responds like the listeners (L1 only; the dose does this above)
+if [[ "$EXP" == "korean" && ${#HUMAN_ARG[@]} -gt 0 ]]; then
+    python human_similarity.py korean --perception "$HUMAN_PERCEPTION_FILE" | tee "$OUT/human_similarity.log"
+    python plot_human_similarity.py "$OUT"
+fi
 echo "plots in $PROJECT_DIR/$OUT"
