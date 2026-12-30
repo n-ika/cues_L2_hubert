@@ -49,7 +49,8 @@ Category distance by layer: ABX on corpus tokens (no classifier):
   any following vowel and for the same following vowel; 95% speaker-bootstrap bands. Output in
   `results_<experiment>/abx/`: `abx_by_layer.png`, `distance_gap_by_layer.png`,
   `distance_means_{all,same_vowel}.png`, and the CSVs behind them (`abx_by_layer.csv` has every
-  number, `abx_cells.csv.gz` every cell). Re-plot: `python plot_abx.py results_korean/abx`.
+  number, `abx_cells.csv.gz` every cell). Redo the summary table and plots from the saved cells
+  (no GPU): `sbatch slurm/abx_resummarise.sbatch [korean|timit_korean_model]`.
 
 Human listeners (`HUMAN_PERCEPTION_FILE`): `pu_*` trials (Korean /pu/, three-way) go on the L1
 plots, `pa_*` trials (English /pa/, b/p) on the L2 and TIMIT plots.
