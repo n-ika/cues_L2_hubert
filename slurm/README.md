@@ -37,6 +37,20 @@ CPU only: `sbatch slurm/plot.sbatch korean_l2`.
 Outputs: `results_<experiment>/` (CSVs, classifiers, logs, PNG/PDF plots; L2 also
 `decision_maps_all_closures.png` and `decision_maps_closure<N>.png`), job logs in `logs/`.
 
+Category distance by layer: ABX on corpus tokens (no classifier):
+
+       sbatch slurm/abx.sbatch korean              # L1: Korean model, Seoul tokens, 3 pairs
+       sbatch slurm/abx.sbatch timit_korean_model  # L2: Korean model, TIMIT /b/ vs /p/
+
+  Each token = its HuBERT frames over stop + 40 ms of vowel (the frames the cue-weight pipeline
+  averages, kept as a sequence; one extra encoding pass, cached in `cache/frames_*`). Tokens are
+  compared by DTW with angular frame distance. ABX: is X closer to A (same category) than to B?
+  50% = chance. Within-speaker (A, B, X one speaker) and across-speaker (X another speaker), for
+  any following vowel and for the same following vowel; 95% speaker-bootstrap bands. Output in
+  `results_<experiment>/abx/`: `abx_by_layer.png`, `distance_gap_by_layer.png`,
+  `distance_means_{all,same_vowel}.png`, and the CSVs behind them (`abx_by_layer.csv` has every
+  number, `abx_cells.csv.gz` every cell). Re-plot: `python plot_abx.py results_korean/abx`.
+
 Human listeners (`HUMAN_PERCEPTION_FILE`): `pu_*` trials (Korean /pu/, three-way) go on the L1
 plots, `pa_*` trials (English /pa/, b/p) on the L2 and TIMIT plots.
 Corpus encodings are cached in `cache/`, so a rerun skips re-encoding.
