@@ -3,7 +3,7 @@
     python plot_dose.py results_korean_l2_dose --human results_human/human_weights_by_subject.csv
 
 Reads cue_weights_by_dose.csv, dose_accuracy.csv and dose_decisions_mean.csv from the
-folder and writes, for each training family (english_only, korean_plus_english):
+folder and writes, for the English-only training family:
 
   dose_cue_weights_<family>[_abs|_rel].png   one panel per dose, x = layer, lines = cues
   dose_response_<family>[_abs|_rel].png      one panel per layer, x = English tokens learned
@@ -11,9 +11,9 @@ folder and writes, for each training family (english_only, korean_plus_english):
   dose_accuracy_<family>.png                 English held-out balanced accuracy, layer x dose
 
 The first dose is always "0 tokens": the Korean-corpus classifier with the Korean categories
-mapped to /b/ and /p/. Doses are numbers of English (TIMIT) tokens the regression was trained on.
+mapped to /b/ and /p/. Doses are numbers of English (Buckeye) tokens the regression was trained on.
 Lines are means over the random token draws, bands +-1 SD over draws. A layer at a given dose is
-only drawn if its English held-out balanced accuracy (TIMIT TEST speakers) is at least
+only drawn if its English held-out balanced accuracy (held-out English speakers) is at least
 chance + margin (0.70); otherwise it is hatched: that classifier does not separate /b/ from /p/,
 so its cue weights are noise. Human listeners (pa_* trials) appear as a dotted line and band.
 """
@@ -31,7 +31,6 @@ from plot_heatmaps import colour_for, grid_for_layer, to_rgb
 
 FAMILY_TITLE = {
     "english_only": "English-only training (L2 category learned from English alone)",
-    "korean_plus_english": "Korean + English training (L1 knowledge kept, English added)",
 }
 GROUP = ["training", "n_tokens", "dose_label"]
 
@@ -256,7 +255,7 @@ def fig_accuracy(acc, conds, thr, family):
     ax.set_xticks(range(len(conds)), [panel_title(c).replace("\n", " ") for c in conds], fontsize=7.5,
                   rotation=20, ha="right")
     ax.set_yticks(range(len(layers)), [f"layer {l}" for l in layers], fontsize=8)
-    ax.set_title(f"English held-out balanced accuracy (TIMIT TEST speakers)\n{FAMILY_TITLE[family]}",
+    ax.set_title(f"English held-out balanced accuracy (held-out speakers)\n{FAMILY_TITLE[family]}",
                  fontsize=9, loc="left", color=TEXT)
     fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02, label="balanced accuracy")
     fig.text(0.01, 0.005, f"Bold = at or above the {thr:.2f} threshold used to draw a layer.", fontsize=7.5,
@@ -281,9 +280,7 @@ def main(args):
     cues = [c for c in CUE_STYLE if weights[c].notna().any()]
     metric = "rel" if args.relative else ("abs" if args.absolute else "beta")
     suffix = {"abs": "_abs", "rel": "_rel", "beta": ""}[metric]
-    families = [f for f in ("english_only", "korean_plus_english") if (weights["training"] == f).any()]
-    if args.family:
-        families = [args.family]
+    families = [f for f in FAMILY_TITLE if (weights["training"] == f).any()]
     for fam in families:
         conds = conditions_for(weights, fam)
         keep = weights.set_index(GROUP).index.isin(conds)
@@ -314,7 +311,6 @@ if __name__ == "__main__":
     ap.add_argument("dir", help="results folder of run_l2_dose.py")
     ap.add_argument("--human", default=None, help="human_weights_by_subject.csv (the pa_* listeners are used)")
     ap.add_argument("--human-band", choices=["sd", "se"], default="sd")
-    ap.add_argument("--family", choices=["english_only", "korean_plus_english"], default=None)
     ap.add_argument("--absolute", action="store_true")
     ap.add_argument("--relative", action="store_true")
     ap.add_argument("--min-bal-acc", type=float, default=None,

@@ -2,7 +2,7 @@
 # Redo only the ABX summary table (scores + bootstrap bands) and the plots from a finished run's
 # abx_cells.csv.gz. No encoding, no GPU; a few seconds to a minute per experiment.
 #
-#   sbatch slurm/abx_resummarise.sbatch                       # korean and timit_korean_model
+#   sbatch slurm/abx_resummarise.sbatch                       # korean and buckeye_korean_model
 #   sbatch slurm/abx_resummarise.sbatch korean                # one experiment
 #
 #SBATCH --job-name=hubert-abx-summary
@@ -17,7 +17,7 @@
 
 set -euo pipefail
 EXPERIMENTS=("$@")
-[[ ${#EXPERIMENTS[@]} -eq 0 ]] && EXPERIMENTS=(korean timit_korean_model)
+[[ ${#EXPERIMENTS[@]} -eq 0 ]] && EXPERIMENTS=(korean buckeye_korean_model)
 
 CONFIG="${SLURM_SUBMIT_DIR:-$(pwd)}/slurm/config.sh"
 [[ -f "$CONFIG" ]] || CONFIG="$(dirname "$0")/config.sh"
@@ -34,8 +34,8 @@ echo "== $(date)  experiments=${EXPERIMENTS[*]}  node=$(hostname)  job=${SLURM_J
 for EXP in "${EXPERIMENTS[@]}"; do
     case "$EXP" in
         korean)             OUT="results_korean/abx";             TITLE="L1: Korean model, Seoul corpus" ;;
-        timit_korean_model) OUT="results_timit_korean_model/abx"; TITLE="L2: Korean model, TIMIT /b/-/p/" ;;
-        *) echo "unknown experiment '$EXP' (korean|timit_korean_model)" >&2; exit 1 ;;
+        buckeye_korean_model) OUT="results_buckeye_korean_model/abx"; TITLE="L2: Korean model, Buckeye /b/-/p/" ;;
+        *) echo "unknown experiment '$EXP' (korean|buckeye_korean_model)" >&2; exit 1 ;;
     esac
     [[ -f "$OUT/abx_cells.csv.gz" ]] || { echo "missing $OUT/abx_cells.csv.gz: run slurm/abx.sbatch $EXP first" >&2; exit 1; }
     echo "== $EXP"

@@ -1,8 +1,10 @@
 """Central settings. Edit here; everything else imports from this file.
 
-Two presets share all the code:
-    korean : lenis / fortis / aspirated (3-way), team-lucid/hubert-base-korean
-    timit  : b / p (2-way), facebook/hubert-base-ls960
+Three presets share all the code:
+    korean  : lenis / fortis / aspirated (3-way), team-lucid/hubert-base-korean
+    buckeye : English b / p tokens for the L2 analyses, encoded with the Korean model
+    timit   : b / p (2-way), facebook/hubert-base-ls960 (English model; not used in the
+              Korean L1/L2 project, kept for later)
 Pick one with the --preset flag of run_pipeline.py / sanity_check.py, or the
 PIPELINE_PRESET environment variable (default: korean).
 
@@ -58,6 +60,28 @@ PRESETS = {
         # Override with run_pipeline.py --voiced / --voiceless (e.g. --voiceless fortis,aspirated).
         L2_VOICING_MAP={"b": ["lenis"], "p": ["aspirated"]},
         L2_PAIRS={"voicing": ("b", "p")},       # (reference, modelled), as the English human glm
+    ),
+    # ------------------------------------------------------------------
+    # Buckeye (conversational American English): the L2 corpus. Its /b/ /p/ tokens are encoded
+    # with the KOREAN model (the Korean listener hearing English), for the L2 dose experiment
+    # (training + held-out tokens) and the L2 ABX. One label per stop (closure + release).
+    "buckeye": dict(
+        CORPUS_FORMAT="buckeye",
+        MODEL_NAME="team-lucid/hubert-base-korean",
+        STOPS={"b": ["b"], "p": ["p"]},
+        CLASSES=["b", "p"],
+        # oral vowels + Buckeye's nasalised vowels ("ihn" ...); syllabic el/em/en left out
+        VOWELS={
+            "iy", "ih", "eh", "ey", "ae", "aa", "aw", "ay", "ah", "ao", "oy", "ow", "uh", "uw", "er",
+            "iyn", "ihn", "ehn", "eyn", "aen", "aan", "awn", "ayn", "ahn", "aon", "oyn", "own",
+            "uhn", "uwn", "ern",
+        },
+        WORD_INITIAL_ONLY=True,
+        PAIRS={"voicing": ("b", "p")},
+        # Buckeye has no train/test split. These 8 of the 40 speakers are held out (drawn once
+        # at random, numpy seed 0): the dose experiment's English accuracy gate is measured on
+        # them and never trains on them. The ABX uses all 40 speakers.
+        TEST_SPEAKERS=["s01", "s02", "s03", "s10", "s12", "s18", "s22", "s29"],
     ),
     # ------------------------------------------------------------------
     "timit": dict(
@@ -127,6 +151,7 @@ CUE_COLS = ["vot_z", "f0_z", "closure_z"]    # z-scored over the stimulus set
 CUE_NAMES = ["vot", "f0", "closure"]         # output names, same order
 PAIRS = _p["PAIRS"]
 L2_VOICING_MAP = _p.get("L2_VOICING_MAP")     # None for presets without an L2 test
+BUCKEYE_TEST_SPEAKERS = _p.get("TEST_SPEAKERS")  # Buckeye only: held-out speakers
 L2_PAIRS = _p.get("L2_PAIRS")
 
 # --- misc --------------------------------------------------------------
@@ -148,5 +173,7 @@ def extraction_signature(model_name=None):
         vowel_window_s=VOWEL_WINDOW_S,
         require_full_vowel_window=REQUIRE_FULL_VOWEL_WINDOW,
     )
+    if CORPUS_FORMAT == "buckeye":          # its TRAIN/TEST split is defined by these speakers
+        payload["test_speakers"] = sorted(BUCKEYE_TEST_SPEAKERS or [])
     blob = json.dumps(payload, sort_keys=True).encode()
     return hashlib.sha1(blob).hexdigest()[:10]

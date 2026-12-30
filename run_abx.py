@@ -5,13 +5,14 @@ any vowel and same following vowel) with a speaker-bootstrap band, plus the grad
 See abx.py for the definitions. No classifier is involved.
 
     python run_abx.py --preset korean --corpus-root /path/to/seoul-corpus
-    python run_abx.py --preset timit --corpus-root /path/to/TIMIT \
-        --model team-lucid/hubert-base-korean --out-dir results_timit_korean_model/abx
+    python run_abx.py --preset buckeye --corpus-root /path/to/buckeye/raw \
+        --model team-lucid/hubert-base-korean --out-dir results_buckeye_korean_model/abx
     python plot_abx.py results_korean/abx
     python run_abx.py --from-cells results_korean/abx    # redo the summary table only
 
 Unit = stop + 40 ms of vowel, the same frames the cue-weight pipeline averages (here they are
-kept as a sequence). TIMIT: TRAIN and TEST tokens are pooled (no classifier, so no split needed).
+kept as a sequence). Buckeye / TIMIT: TRAIN and TEST speakers are pooled (no classifier, so
+no split needed): the ABX uses every token.
 Needs one encoding pass per corpus (frames are cached in cache/frames_*).
 """
 import argparse
@@ -54,7 +55,7 @@ def analyse(F, offsets, meta, pairs, out, device="cpu", n_boot=1000, min_speaker
           f"tokens with no frame centre in the unit (nearest frame used): "
           f"{(meta['n_frames'] == 0).mean():.1%}")
 
-    gap_rows, spk_rows, cell_parts = [], [], [], []
+    gap_rows, spk_rows, cell_parts = [], [], []
     for layer in (layers if layers is not None else range(F.shape[0])):
         t0 = time.time()
         U = standardise_unit(F[layer])
@@ -136,7 +137,7 @@ def main(args):
     encoder = HubertEncoder(args.model or MODEL_NAME, device=device)
     print(f"preset={args.preset} model={encoder.model_name} device={device} "
           f"word_initial_only={WORD_INITIAL_ONLY} pairs={PAIRS}")
-    splits = [TRAIN_SPLIT, TEST_SPLIT] if CORPUS_FORMAT == "timit" else [TRAIN_SPLIT]
+    splits = [TRAIN_SPLIT, TEST_SPLIT] if CORPUS_FORMAT in ("timit", "buckeye") else [TRAIN_SPLIT]
     parts = [build_frame_dataset(args.corpus_root, s, encoder, CORPUS_FORMAT,
                                  annotation_csv=args.annotation_csv, textgrid_dir=args.textgrid_dir)
              for s in splits]
@@ -149,7 +150,7 @@ def main(args):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--preset", choices=["korean", "timit"], default="korean")
+    ap.add_argument("--preset", choices=["korean", "buckeye", "timit"], default="korean")
     ap.add_argument("--corpus-root", default=None)
     ap.add_argument("--from-cells", default=None, metavar="DIR",
                     help="only recompute DIR/abx_by_layer.csv from DIR/abx_cells.csv.gz")

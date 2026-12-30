@@ -13,9 +13,15 @@ for English /b/-/p/ (L2), compared with human listeners?
 | name | model | classifiers trained on | stimuli |
 |---|---|---|---|
 | `korean` (L1) | `team-lucid/hubert-base-korean` | Seoul corpus | Korean /pu/ |
-| `korean_l2` (L2) | same Korean model + same classifiers | (reused) | English /pa/, analysed as /b/ vs /p/ |
-| `korean_l2_dose` | Korean model | Korean tokens and/or N English TIMIT /b/ /p/ tokens (N = 0, 25, 100, 400, all) | English /pa/ |
-| `timit` | `facebook/hubert-base-ls960` | TIMIT | Beer/Pier |
+| `korean_l2_dose` (L2) | Korean model | N = 0: Korean tokens, categories mapped to b/p; N = 25, 100, 400, 1600, all: N English Buckeye /b/ /p/ tokens only | English /pa/ |
+| `timit` | `facebook/hubert-base-ls960` | TIMIT | Beer/Pier (English model; NOT part of this project, kept for later) |
+
+Category distance, no classifier (`run_abx.py`, `slurm/abx.sbatch`): ABX on frame sequences
+(DTW, angular frame distance), within- and across-speaker, any / same following vowel,
+two-way speaker bootstrap. `korean` (Seoul, Korean model) and `buckeye_korean_model` (all
+Buckeye tokens, Korean model). The project's end products: human results, Korean L1
+results, Korean L2 dose results (+ the two ABX runs). `korean_l2` (Korean classifiers on
+English /pa/) was removed on purpose (2026-12-30).
 
 ## Method decisions (settled; do not change without asking)
 - **Cue weighting follows the paper.** Korean: three separate two-way binomial GLMs (for_len,
@@ -25,9 +31,15 @@ for English /b/-/p/ (L2), compared with human listeners?
   class skew (lenis >> fortis) are accepted.
 - Stimuli are correct as they are. Beer/Pier closure may be NaN. TIMIT treats closure + release
   as one unit. Leave TIMIT/Beer-Pier as is.
-- **L2 contrast is English /b/ vs /p/.** `L2_VOICING_MAP` maps lenis -> /b/, aspirated -> /p/;
-  fortis is left out. P(p) = p_asp / (p_len + p_asp), weighted by pair mass. Overridable with
-  `--voiced/--voiceless` or `L2_VOICED/L2_VOICELESS`.
+- **L2 contrast is English /b/ vs /p/.** Only the dose's 0-token anchor uses the Korean
+  categories: `L2_VOICING_MAP` maps lenis -> /b/, aspirated -> /p/, fortis left out
+  (overridable with `--voiced/--voiceless` or `L2_VOICED/L2_VOICELESS`). All other doses are
+  trained on English (Buckeye) tokens only; there is no Korean + English family any more.
+- **Buckeye (L2 English corpus).** Word-initial /b/ /p/ (the word's citation form starts with
+  the stop too) before a vowel >= 40 ms; transcriber-flagged (`*`) tokens dropped; one label
+  per stop; recordings encoded in speech chunks cut at pauses. 8 held-out speakers
+  (`TEST_SPEAKERS` in the buckeye preset) for the dose accuracy gate; ABX uses all 40.
+  /b/ is dominated by function words (but, be: ~45%); accepted, not filtered.
 - **Layers with poor classification accuracy are shown as non-interpretable.** This is the
   balanced-accuracy gate (`layer_quality.py`, `sanity_check.py`). Keep it.
 - Pooling: mean of HuBERT frames (20 ms stride) whose centres fall in the unit; unit = stop
@@ -39,7 +51,7 @@ for English /b/-/p/ (L2), compared with human listeners?
   = Korean (len/for/asp); `pa_*` trials = English (0/1; 1 is ASSUMED to be /p/, never confirmed).
 
 ## Gotchas
-- `config.py` reads env vars (`PIPELINE_PRESET`, and later `PIPELINE_VOWEL_WINDOW_MS`) at **import
+- `config.py` reads env vars (`PIPELINE_PRESET`, `PIPELINE_WORD_INITIAL`) at **import
   time**. Set them before importing anything, including `encoder`.
 - Encodings are cached in `cache/` under a hash of the extraction settings
   (`extraction_signature()` in config.py). Changing pooling or window settings makes a new cache
@@ -49,6 +61,9 @@ for English /b/-/p/ (L2), compared with human listeners?
   paths and the SBATCH partition/account lines. Keep them; do not overwrite with defaults.
 - The cluster compute nodes are offline: models are prefetched (`slurm/prefetch_models.sh`) and
   jobs run with `HF_HUB_OFFLINE=1`.
+- **On the cluster, never run python directly** (not even short CPU scripts on the login
+  node): everything that computes goes through an sbatch script. Read-only shell commands are
+  fine; any change there needs the user's go-ahead.
 
 ## Working style
 - The user is a phonetics researcher, not a software engineer. Explain computations plainly and

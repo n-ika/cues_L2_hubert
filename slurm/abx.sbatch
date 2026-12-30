@@ -4,7 +4,7 @@
 # then the plots.
 #
 #   sbatch slurm/abx.sbatch korean              # L1: Korean model, Seoul tokens, 3 pairs
-#   sbatch slurm/abx.sbatch timit_korean_model  # L2: Korean model, TIMIT /b/ vs /p/ (TRAIN + TEST)
+#   sbatch slurm/abx.sbatch buckeye_korean_model  # L2: Korean model, Buckeye /b/ vs /p/ (all 40 speakers)
 #
 # Results: results_<experiment>/abx/ (CSVs + plots; see run_abx.py and plot_abx.py).
 #
@@ -20,7 +20,7 @@
 #SBATCH --account=jurovlab
 
 set -euo pipefail
-EXPERIMENT="${1:?usage: sbatch slurm/abx.sbatch <korean|timit_korean_model> [extra run_abx.py args]}"
+EXPERIMENT="${1:?usage: sbatch slurm/abx.sbatch <korean|buckeye_korean_model> [extra run_abx.py args]}"
 shift || true
 
 CONFIG="${SLURM_SUBMIT_DIR:-$(pwd)}/slurm/config.sh"
@@ -33,9 +33,9 @@ KOREAN_MODEL="${KOREAN_MODEL:-team-lucid/hubert-base-korean}"
 case "$EXPERIMENT" in
     korean)             PRESET=korean; CORPUS="$KOREAN_CORPUS_ROOT"; OUT="results_korean/abx"
                         TITLE="L1: Korean model, Seoul corpus" ;;
-    timit_korean_model) PRESET=timit;  CORPUS="$TIMIT_CORPUS_ROOT";  OUT="results_timit_korean_model/abx"
-                        TITLE="L2: Korean model, TIMIT /b/-/p/" ;;
-    *) echo "unknown experiment '$EXPERIMENT' (korean|timit_korean_model)" >&2; exit 1 ;;
+    buckeye_korean_model) PRESET=buckeye; CORPUS="$BUCKEYE_CORPUS_ROOT"; OUT="results_buckeye_korean_model/abx"
+                        TITLE="L2: Korean model, Buckeye /b/-/p/" ;;
+    *) echo "unknown experiment '$EXPERIMENT' (korean|buckeye_korean_model)" >&2; exit 1 ;;
 esac
 
 activate_env
@@ -48,9 +48,7 @@ if [[ "$PRESET" == "korean" ]]; then
         [[ -e "$p" ]] || { echo "missing: $p  (edit slurm/config.sh)" >&2; exit 1; }
     done
 else
-    for p in "$CORPUS/TRAIN" "$CORPUS/TEST"; do
-        [[ -e "$p" ]] || { echo "missing: $p  (edit slurm/config.sh)" >&2; exit 1; }
-    done
+    compgen -G "$CORPUS/*/*/*.phones" >/dev/null || { echo "no Buckeye .phones under $CORPUS  (edit slurm/config.sh)" >&2; exit 1; }
 fi
 
 echo "== $(date)  experiment=$EXPERIMENT  node=$(hostname)  job=${SLURM_JOB_ID:-local}"

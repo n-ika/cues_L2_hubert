@@ -28,14 +28,14 @@ def build_frame_dataset(root, split, encoder, corpus, annotation_csv=None, textg
         raise ValueError(f"corpus '{corpus}' does not match the active preset ('{CORPUS_FORMAT}')")
     CACHE_DIR.mkdir(exist_ok=True, parents=True)
     model_name = getattr(encoder, "model_name", MODEL_NAME)
-    split_tag = split if corpus == "timit" else "all"
+    split_tag = split if corpus in ("timit", "buckeye") else "all"
     cache = CACHE_DIR / (f"frames_{PRESET}_{corpus}_{split_tag}_{model_name.replace('/', '__')}"
                          f"_{extraction_signature(model_name)}.joblib")
     if use_cache and cache.exists():
         print(f"[frames] cached: {cache}")
         return joblib.load(cache)
 
-    tokens = find_tokens(root=root, split=split if corpus == "timit" else None,
+    tokens = find_tokens(root=root, split=split if corpus in ("timit", "buckeye") else None,
                          annotation_csv=annotation_csv, textgrid_dir=textgrid_dir)
     if not tokens:
         raise RuntimeError(f"No tokens found in {root}. Check STOPS, VOWELS, annotation paths.")

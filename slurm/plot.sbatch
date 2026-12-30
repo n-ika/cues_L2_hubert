@@ -1,7 +1,7 @@
 #!/bin/bash
 # Re-make the plots for ONE experiment from existing results (CPU only, a minute or two):
 #     sbatch slurm/plot.sbatch korean
-#     sbatch slurm/plot.sbatch korean_l2
+#     sbatch slurm/plot.sbatch korean_l2_dose
 #     sbatch slurm/plot.sbatch timit
 #
 #SBATCH --job-name=hubert-plots
@@ -12,7 +12,7 @@
 #SBATCH --error=logs/%x_%j.out
 
 set -euo pipefail
-EXPERIMENT="${1:?usage: sbatch slurm/plot.sbatch <korean|korean_l2|timit>}"
+EXPERIMENT="${1:?usage: sbatch slurm/plot.sbatch <korean|korean_l2_dose|timit>}"
 
 # SLURM copies this script elsewhere: find the project via the submit dir.
 CONFIG="${SLURM_SUBMIT_DIR:-$(pwd)}/slurm/config.sh"

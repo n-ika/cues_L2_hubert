@@ -2,18 +2,16 @@
 # All plots for ONE experiment, from files that already exist in results_<experiment>/.
 # No GPU needed. Called by plot.sbatch and by run_pipeline.sbatch; also fine on a login node:
 #     bash slurm/plot_all.sh korean        # L1  (Korean model, Korean stimuli)
-#     bash slurm/plot_all.sh korean_l2     # L2  (Korean model, English stimuli, b/p contrast)
 #     bash slurm/plot_all.sh korean_l2_dose   # L2 experience sweep (dose = English tokens learned)
 #     bash slurm/plot_all.sh timit
 # Writes into results_<experiment>/ :
 #     cue_weights_by_layer{,_abs,_rel}{,_human}.png/.pdf
-#     decision_maps_all_closures.png/.pdf + decision_maps_closure<N>.png   (korean_l2 only)
 # Human data: the perception file has two tasks. pu_* (Korean /pu/, three-way) is drawn on the
-# Korean L1 plots; pa_* (English /pa/, b/p) on the L2 and TIMIT plots. They are told apart by pair
+# Korean L1 plots; pa_* (English /pa/, b/p) on the L2 dose and TIMIT plots. They are told apart by pair
 # name (for_len/for_asp/len_asp vs voicing), so each plot only gets the matching listeners.
 set -euo pipefail
 
-EXP="${1:?usage: bash slurm/plot_all.sh <korean|korean_l2|timit>}"
+EXP="${1:?usage: bash slurm/plot_all.sh <korean|korean_l2_dose|timit>}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$HERE/config.sh"
 declare -F activate_env >/dev/null && [[ -z "${CONDA_DEFAULT_ENV:-}" || "${CONDA_DEFAULT_ENV}" == base ]] && activate_env
@@ -38,14 +36,8 @@ fi
 [[ -f "$CSV" ]] || { echo "missing $CSV: run the pipeline first (sbatch slurm/run_pipeline.sbatch $EXP)" >&2; exit 1; }
 
 # --- layer accuracy gate (written by sanity_check.py) ------------------------
-# The accuracy belongs to the classifier. L2 uses the same classifier as L1,
-# so it falls back to results_korean/sanity.
 ACC_DIR=""
-for d in "$OUT/sanity" "results_korean/sanity"; do
-    if [[ "$EXP" == "korean_l2" || "$d" == "$OUT/sanity" ]] && compgen -G "$d/*/heldout_by_layer.csv" >/dev/null; then
-        ACC_DIR="$d"; break
-    fi
-done
+compgen -G "$OUT/sanity/*/heldout_by_layer.csv" >/dev/null && ACC_DIR="$OUT/sanity"
 ACC_ARG=()
 if [[ -n "$ACC_DIR" ]]; then
     ACC_ARG=(--layer-accuracy "$ACC_DIR")
@@ -68,7 +60,6 @@ else
 fi
 
 TITLE_ARG=()
-[[ "$EXP" == "korean_l2" ]] && TITLE_ARG=(--title "L2: Korean HuBERT judging English /pa/ (voiced = lenis, voiceless = aspirated); humans: Korean listeners on English /pa/")
 [[ "$EXP" == "korean" ]] && TITLE_ARG=(--title "L1: Korean HuBERT on Korean /pu/; humans: Korean listeners on /pu/")
 
 # model only, then (if available) with the human band; signed, |beta|, relative share
@@ -79,9 +70,4 @@ for VIEW in "" "--absolute" "--relative"; do
     fi
 done
 
-# decision maps: what each layer decides over the VOT x f0 grid (L2 only)
-if [[ "$EXP" == "korean_l2" ]]; then
-    python plot_heatmaps.py "$OUT/stimulus_decisions_by_layer.csv" "${ACC_ARG[@]}" --by-closure \
-        --classes b,p --title "Korean HuBERT on English /pa/ stimuli (L2): voiced vs voiceless"
-fi
 echo "plots in $PROJECT_DIR/$OUT"

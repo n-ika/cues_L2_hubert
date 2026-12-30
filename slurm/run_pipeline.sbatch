@@ -3,18 +3,16 @@
 # sanity checks, plots.
 #
 #   sbatch slurm/run_pipeline.sbatch korean        # L1: Korean model, Korean stimuli (/pu/)
-#   sbatch slurm/run_pipeline.sbatch korean_l2     # L2: Korean model, English stimuli (/pa/): is it /b/ or /p/?
-#   sbatch slurm/run_pipeline.sbatch korean_both   # L1 then L2 in one job (trains once)
 #   sbatch slurm/run_pipeline.sbatch korean_l2_dose  # L2 sweep: Korean model + /b/-/p/ regression trained
-#                                                  # on 0 ... all English (TIMIT) tokens
+#                                                  # on 0 ... all English (Buckeye) tokens
 #   sbatch slurm/run_pipeline.sbatch timit         # English model, Beer/Pier (unchanged)
 # (or use slurm/submit_all.sh to submit several with the resources in config.sh)
 #
-# L2 changes nothing about the model: it reuses the Korean-corpus classifiers that the L1
-# run saved in results_korean/ and only encodes the English stimuli. The analysis is the
-# English contrast: the Korean categories are mapped to voiced = lenis, voiceless = aspirated
-# (fortis left out) and one /b/-/p/ pair is fitted (change: L2_VOICED / L2_VOICELESS in config.sh). If those do not exist
-# yet, korean_l2 trains them itself (needs the Korean corpus).
+# L2 (korean_l2_dose): English Buckeye /b/ /p/ tokens are encoded with the Korean model and a
+# /b/-/p/ regression per layer is trained on N of them (N = L2_DOSES in config.sh; 8 Buckeye
+# speakers are held out for the accuracy gate). N = 0 is the Korean classifier with the Korean
+# categories mapped to voiced = lenis, voiceless = aspirated (fortis left out; change with
+# L2_VOICED / L2_VOICELESS in config.sh).
 #
 #SBATCH --job-name=hubert-cues
 #SBATCH --gres=gpu:1
@@ -29,7 +27,7 @@
 
 set -euo pipefail
 
-EXPERIMENT="${1:?usage: sbatch slurm/run_pipeline.sbatch <korean|korean_l2|korean_both|timit>}"
+EXPERIMENT="${1:?usage: sbatch slurm/run_pipeline.sbatch <korean|korean_l2_dose|timit>}"
 
 # SLURM copies the script elsewhere, so locate config.sh via the submit dir.
 CONFIG="${SLURM_SUBMIT_DIR:-$(pwd)}/slurm/config.sh"
@@ -40,11 +38,9 @@ source "$CONFIG"
 
 case "$EXPERIMENT" in
     korean)      PRESET=korean; STEPS=(korean) ;;
-    korean_l2)   PRESET=korean; STEPS=(korean_l2) ;;
-    korean_both) PRESET=korean; STEPS=(korean korean_l2) ;;
     korean_l2_dose) PRESET=korean; STEPS=(korean_l2_dose) ;;
-    timit)       PRESET=timit;  STEPS=(timit) ;;
-    *) echo "unknown experiment '$EXPERIMENT' (korean|korean_l2|korean_both|korean_l2_dose|timit)" >&2; exit 1 ;;
+    timit)       PRESET=timit;  STEPS=(timit) ;;      # English model; not part of the Korean project
+    *) echo "unknown experiment '$EXPERIMENT' (korean|korean_l2_dose|timit)" >&2; exit 1 ;;
 esac
 
 activate_env
@@ -61,14 +57,9 @@ echo "== $(date)  experiment=$EXPERIMENT  preset=$PRESET  node=$(hostname)  job=
 python -c "import torch; print('torch', torch.__version__, 'cuda', torch.cuda.is_available())"
 
 run_one() {
-    local EXP="$1" CORPUS STIM WAVS REUSE="" CONTRAST_ARG=()
+    local EXP="$1" CORPUS STIM WAVS REUSE=""
     case "$EXP" in
         korean)    CORPUS="$KOREAN_CORPUS_ROOT"; STIM="$KOREAN_STIMULI_CSV"; WAVS="$KOREAN_WAV_DIR" ;;
-        korean_l2) CORPUS="$KOREAN_CORPUS_ROOT"; STIM="$ENG_STIMULI_CSV";    WAVS="$ENG_WAV_DIR"
-                   CONTRAST_ARG=(--contrast english)
-                   [[ -n "$L2_VOICED" ]] && CONTRAST_ARG+=(--voiced "$L2_VOICED")
-                   [[ -n "$L2_VOICELESS" ]] && CONTRAST_ARG+=(--voiceless "$L2_VOICELESS")
-                   [[ -f results_korean/layer_classifiers.joblib ]] && REUSE="results_korean/layer_classifiers.joblib" ;;
         timit)     CORPUS="$TIMIT_CORPUS_ROOT";  STIM="$TIMIT_STIMULI_CSV";  WAVS="$TIMIT_WAV_DIR" ;;
     esac
     local OUT="results_${EXP}"
@@ -93,7 +84,7 @@ run_one() {
     echo "== [$EXP 1/3] pipeline: ${REUSE:+reuse classifiers from $REUSE; }encode stimuli, cue weights"
     # shellcheck disable=SC2086
     python run_pipeline.py --preset "$PRESET" "${CORPUS_ARG[@]}" "${REUSE_ARG[@]}" \
-        --stimuli-csv "$STIM" "${WAV_ARG[@]}" "${MODEL_ARG[@]}" "${CONTRAST_ARG[@]}" --out-dir "$OUT" $EXTRA_PIPELINE_ARGS \
+        --stimuli-csv "$STIM" "${WAV_ARG[@]}" "${MODEL_ARG[@]}" --out-dir "$OUT" $EXTRA_PIPELINE_ARGS \
         | tee "$OUT/pipeline.log"
 
     if [[ -z "$REUSE" ]]; then
@@ -112,14 +103,14 @@ run_one() {
 run_dose() {
     local OUT="results_korean_l2_dose" WAV_ARG=()
     mkdir -p "$OUT"
-    for p in "$TIMIT_CORPUS_ROOT/TRAIN" "$TIMIT_CORPUS_ROOT/TEST" "$ENG_STIMULI_CSV" \
+    for p in "$BUCKEYE_CORPUS_ROOT" "$ENG_STIMULI_CSV" \
              "$KOREAN_CORPUS_ROOT/phonemes.csv" "$KOREAN_CORPUS_ROOT/label-TextGrid"; do
         [[ -e "$p" ]] || { echo "missing: $p  (edit slurm/config.sh)" >&2; exit 1; }
     done
     [[ -n "$ENG_WAV_DIR" ]] && WAV_ARG=(--wav-dir "$ENG_WAV_DIR")
 
-    echo "== [dose 1/3] encode TIMIT /b/ /p/ tokens with the Korean model (TIMIT token definition)"
-    PIPELINE_PRESET=timit python encode_english_tokens.py --timit-root "$TIMIT_CORPUS_ROOT" \
+    echo "== [dose 1/3] encode Buckeye /b/ /p/ tokens with the Korean model (Buckeye token definition)"
+    python encode_english_tokens.py --corpus buckeye --root "$BUCKEYE_CORPUS_ROOT" \
         "${MODEL_ARG[@]}" --out "$OUT/english_tokens_koreanhubert.joblib" | tee "$OUT/encode_english.log"
 
     echo "== [dose 2/3] sweep: doses=$L2_DOSES draws=$L2_DRAWS C=$L2_C"

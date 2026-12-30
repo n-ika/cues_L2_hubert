@@ -64,7 +64,7 @@ def build_dataset(
     model_name = getattr(encoder, "model_name", MODEL_NAME)
     tag = model_name.replace("/", "__")
     # One Seoul dataset: callers must not need to agree on a split label.
-    split_tag = split if corpus == "timit" else "all"
+    split_tag = split if corpus in ("timit", "buckeye") else "all"
     sig = extraction_signature(model_name)
 
     cache = CACHE_DIR / f"{PRESET}_{corpus}_{split_tag}_{tag}_{sig}.joblib"
@@ -81,7 +81,7 @@ def build_dataset(
 
     tokens = find_tokens(
         root=root,
-        split=split if corpus == "timit" else None,
+        split=split if corpus in ("timit", "buckeye") else None,
         annotation_csv=annotation_csv,
         textgrid_dir=textgrid_dir,
     )

@@ -9,15 +9,7 @@ Usage:
     python run_pipeline.py --preset timit --corpus-root /path/to/TIMIT \
         --stimuli-csv stimuli.csv [--wav-dir stimuli_wavs] [--out-dir results_timit]
 
-L2 = the Korean model and the Korean classifiers, tested on the ENGLISH /pa/ stimuli.
-Nothing about the model changes, only the stimuli, so reuse the classifiers that the
-L1 run already trained (no corpus needed):
-    python run_pipeline.py --preset korean --stimuli-csv stim_eng/metadata.csv \
-        --wav-dir stim_eng --out-dir results_korean_l2 \
-        --reuse-classifiers results_korean/layer_classifiers.joblib --contrast english
-    # --contrast english: the model's lenis/fortis/aspirated are mapped onto /b/ vs /p/
-    # (voiced = lenis, voiceless = aspirated, fortis left out); change with
-    # --voiced lenis,fortis --voiceless aspirated etc.
+The L2 cue weights (Korean model on English /pa/) come from run_l2_dose.py, not from here.
 """
 import argparse
 import os
@@ -34,9 +26,7 @@ def main(args):
 
     from classify import predict_proba_by_layer, train_layer_classifiers
     from config import CORPUS_FORMAT, CLASSES, MODEL_NAME, TRAIN_SPLIT, WORD_INITIAL_ONLY
-    from config import L2_PAIRS, L2_VOICING_MAP
-    from cue_weights import (collapse_classes, multinomial_weights_by_layer, prob_col,
-                             weights_by_layer, wide_table)
+    from cue_weights import multinomial_weights_by_layer, prob_col, weights_by_layer, wide_table
     from classify import check_classifiers
     from dataset import build_dataset, labels
     from encoder import HubertEncoder
@@ -52,7 +42,7 @@ def main(args):
 
     if args.reuse_classifiers:
         # Steps 1-4 were done by an earlier run (same preset, same model): only the
-        # stimuli differ. Used for L2 (Korean model on English stimuli).
+        # stimuli differ.
         models = joblib.load(args.reuse_classifiers)
         check_classifiers(models, CLASSES)
         print(f"reusing {len(models)} per-layer classifiers from {args.reuse_classifiers} "
@@ -87,39 +77,20 @@ def main(args):
         ignore_index=True,
     )
 
-    # L2: the Korean classifier's categories are mapped onto the English contrast
-    # (voiced = lenis, voiceless = aspirated by default); one pair, 'voicing', like the
-    # English human glm. The original p_<korean class> columns stay in the file.
-    pairs = None
-    if args.contrast == "english":
-        if not L2_VOICING_MAP:
-            raise SystemExit(f"--contrast english is not defined for preset '{args.preset}'")
-        mapping = {"b": args.voiced.split(",") if args.voiced else L2_VOICING_MAP["b"],
-                   "p": args.voiceless.split(",") if args.voiceless else L2_VOICING_MAP["p"]}
-        left_out = [c for c in CLASSES if c not in mapping["b"] + mapping["p"]]
-        print(f"L2 contrast: voiced /b/ = {mapping['b']}, voiceless /p/ = {mapping['p']}"
-              f"{'; left out: ' + str(left_out) if left_out else ''}")
-        long_df = collapse_classes(long_df, mapping)
-        pairs = L2_PAIRS
     long_df.to_csv(out / "stimulus_decisions_by_layer.csv", index=False)
 
     # Step 6: one binomial GLM per pair per layer (paper's individual-level analysis)
-    weights = weights_by_layer(long_df, weight_by_pair_mass=not args.unweighted, pairs=pairs)
-    if pairs:
-        weights["voiced_classes"] = ",".join(mapping["b"])
-        weights["voiceless_classes"] = ",".join(mapping["p"])
+    weights = weights_by_layer(long_df, weight_by_pair_mass=not args.unweighted)
     weights.to_csv(out / "cue_weights_by_layer.csv", index=False)
-    wide = wide_table(weights, pairs=pairs)
+    wide = wide_table(weights)
     wide.to_csv(out / "cue_weights_by_layer_wide.csv", index=False)
     print(wide.round(2).to_string(index=False))
 
     # Paper's GROUP analysis (3.1.3): one multinomial logit, first class alphabetically
     # (Aspirated for Korean, b for English) as the reference. Written alongside, not
-    # instead of, the pairwise individual-level table above. Not for L2: with one binary
-    # pair it would just repeat the pairwise fit.
-    if pairs is None:
-        multi = multinomial_weights_by_layer(long_df)
-        multi.to_csv(out / "cue_weights_multinomial_by_layer.csv", index=False)
+    # instead of, the pairwise individual-level table above.
+    multi = multinomial_weights_by_layer(long_df)
+    multi.to_csv(out / "cue_weights_multinomial_by_layer.csv", index=False)
     dropped = sorted(set(",".join(weights["cues_dropped"].fillna("")).split(",")) - {""})
     if dropped:
         print(f"\nCue(s) {dropped} do not vary in these stimuli: not in the GLMs, weights are NaN.")
@@ -138,7 +109,7 @@ if __name__ == "__main__":
                     help="required unless --reuse-classifiers is given")
     ap.add_argument("--reuse-classifiers", default=None, metavar="JOBLIB",
                     help="layer_classifiers.joblib from an earlier run with the same preset/model: "
-                         "skip corpus encoding and training, only encode the stimuli (L2)")
+                         "skip corpus encoding and training, only encode the stimuli")
     ap.add_argument("--stimuli-csv", required=True)
     ap.add_argument("--wav-dir", default=None)
     ap.add_argument("--out-dir", default="results")
@@ -149,13 +120,6 @@ if __name__ == "__main__":
                     help="override the preset's WORD_INITIAL_ONLY")
     ap.add_argument("--device", default=None, help="cpu / cuda (default: cuda if available)")
     ap.add_argument("--n-jobs", type=int, default=None, help="CPU workers for the classifier CV")
-    ap.add_argument("--contrast", choices=["native", "english"], default="native",
-                    help="native: the preset's own pairs (default). english: L2, map the Korean "
-                         "categories onto the English voiced/voiceless contrast (one 'voicing' pair)")
-    ap.add_argument("--voiced", default=None, metavar="CLASSES",
-                    help="L2: Korean class(es) counted as /b/, comma separated (default: lenis)")
-    ap.add_argument("--voiceless", default=None, metavar="CLASSES",
-                    help="L2: Korean class(es) counted as /p/ (default: aspirated; e.g. fortis,aspirated)")
     ap.add_argument("--unweighted", action="store_true",
                     help="3-way only: weight stimuli equally instead of by p_A + p_B")
     main(ap.parse_args())

@@ -4,28 +4,28 @@ with the amount of English it has learned?
 Every "listener" here is the Korean HuBERT (layer by layer) plus a logistic regression
 that says /b/ or /p/. What differs is only the data that regression was trained on:
 
-  korean_only        0 English tokens. Trained on the Korean corpus only, with the Korean
-                     categories mapped onto the English contrast (voiced = lenis,
-                     voiceless = aspirated, fortis left out; config.L2_VOICING_MAP).
-                     This is the "no L2 experience" anchor.
-  english_only       n TIMIT /b/ /p/ tokens and nothing else (the L2 category is learned
-                     from English alone). n = 25, 100, ..., all of TIMIT TRAIN.
-  korean_plus_english  the same n TIMIT tokens ADDED to the mapped Korean tokens (the
-                     learner keeps the L1 knowledge and adds English).
+  korean_only   0 English tokens. Trained on the Korean corpus only, with the Korean
+                categories mapped onto the English contrast (voiced = lenis,
+                voiceless = aspirated, fortis left out; config.L2_VOICING_MAP).
+                This is the "no L2 experience" anchor.
+  english_only  n English corpus tokens (Buckeye /b/ /p/) and nothing else: the L2 category
+                is learned from English alone. n = 25, 100, ..., all training tokens.
 
-The dose is the number of English tokens, drawn at random from all TIMIT TRAIN speakers
-(speakers mixed; both classes kept at TIMIT's own proportions, at least 2 of each). Each
+The dose is the number of English tokens, drawn at random from all training speakers
+(speakers mixed; both classes kept at the corpus' own proportions, at least 2 of each). Each
 dose below "all" is drawn `--draws` times, so the spread over draws shows how much an
 accident of which tokens were seen matters. Same regularisation (--C) for every
 condition, so conditions differ only in data.
 
 Each fitted classifier then (1) judges the 147 English /pa/ stimuli and gets the same
 fractional binomial GLM as everywhere else (pair 'voicing': reference b, models P(p)),
-and (2) is scored on held-out TIMIT TEST speakers: that accuracy says whether the layer
-has learned an English contrast at that dose, and gates the plots.
+and (2) is scored on held-out English speakers (Buckeye: the 8 TEST_SPEAKERS of the buckeye
+preset): that accuracy says whether the layer has learned an English contrast at that dose,
+and gates the plots.
 
 Run order (two processes, because config reads the preset at import):
-    python encode_english_tokens.py --timit-root TIMIT --out results_korean_l2_dose/english_tokens_koreanhubert.joblib
+    python encode_english_tokens.py --corpus buckeye --root <buckeye> \
+        --out results_korean_l2_dose/english_tokens_koreanhubert.joblib
     python run_l2_dose.py --preset korean --corpus-root <seoul> --stimuli-csv stim_eng/metadata.csv \
         --wav-dir stim_eng --english-tokens results_korean_l2_dose/english_tokens_koreanhubert.joblib \
         --out-dir results_korean_l2_dose
@@ -95,7 +95,7 @@ def fit_layers(X_tr, y_tr, X_stim, X_te, y_te, C):
     return P, acc
 
 
-def build_conditions(doses, families, n_all, draws):
+def build_conditions(doses, families, n_all, draws):  # families: ["english_only"]
     """-> list of dicts: training, n_tokens, label, draws."""
     conds = [dict(training="korean_only", n_tokens=0, label="0", draws=1)]
     for fam in families:
@@ -144,7 +144,7 @@ def main(args):
     X_te, meta_te = eng["TEST"]
     y_en, y_te = labels_en(meta_en), labels_en(meta_te)
     n_all = len(y_en)
-    print(f"English tokens ({eng.get('model')}): TRAIN {n_all} "
+    print(f"English tokens ({eng.get('corpus', 'timit')}, {eng.get('model')}): TRAIN {n_all} "
           f"({', '.join(f'{c}={(y_en == c).sum()}' for c in ('b', 'p'))}, "
           f"{meta_en['speaker'].nunique()} speakers), TEST {len(y_te)} "
           f"({meta_te['speaker'].nunique()} speakers)")
@@ -173,10 +173,7 @@ def main(args):
 
     # --- conditions ----------------------------------------------------------------------------
     doses = parse_doses(args.doses)
-    families = [f.strip() for f in args.families.split(",") if f.strip()]
-    bad = set(families) - {"english_only", "korean_plus_english"}
-    if bad:
-        raise SystemExit(f"unknown family {bad}")
+    families = ["english_only"]
     conds = build_conditions(doses, families, n_all, args.draws)
     for ci, c in enumerate(conds):
         c["id"] = ci
@@ -188,11 +185,7 @@ def main(args):
             X_tr, y_tr = X_base, y_base
         else:
             idx = sample_tokens(y_en, c["n_tokens"], rng)
-            Xe, ye = X_en[idx], y_en[idx]
-            if c["training"] == "english_only":
-                X_tr, y_tr = Xe, ye
-            else:
-                X_tr, y_tr = np.concatenate([X_base, Xe]), np.concatenate([y_base, ye])
+            X_tr, y_tr = X_en[idx], y_en[idx]
         P, acc = fit_layers(X_tr, y_tr, X_stim, X_te, y_te, args.C)
         return c["id"], draw, P, acc, len(y_tr)
 
@@ -268,10 +261,9 @@ if __name__ == "__main__":
     ap.add_argument("--wav-dir", default=None)
     ap.add_argument("--english-tokens", required=True, help="joblib from encode_english_tokens.py")
     ap.add_argument("--out-dir", default="results_korean_l2_dose")
-    ap.add_argument("--doses", default="0,25,100,400,all",
-                    help="English tokens learned, comma separated; 'all' = all TIMIT TRAIN tokens")
-    ap.add_argument("--families", default="english_only,korean_plus_english",
-                    help="english_only: English tokens only; korean_plus_english: added to the mapped Korean tokens")
+    ap.add_argument("--doses", default="0,25,100,400,1600,all",
+                    help="English tokens learned, comma separated; 'all' = all English TRAIN tokens; "
+                         "0 = the mapped Korean categories")
     ap.add_argument("--draws", type=int, default=10, help="random draws per dose below 'all'")
     ap.add_argument("--C", type=float, default=0.01,
                     help="inverse regularisation, the same for every condition (0.01 is what CV picked "

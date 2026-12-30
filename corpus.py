@@ -1,6 +1,6 @@
 
 """
-Corpus annotation and stop-token extraction for TIMIT and Seoul.
+Corpus annotation and stop-token extraction for TIMIT, Seoul and Buckeye.
 
 TIMIT:
     Reads .PHN and .WRD annotations.
@@ -16,7 +16,10 @@ Seoul:
     Stops have ONE label each: closure/burst/aspiration are not annotated
     separately (Viterbi alignment + hand correction, 10 ms grid).
 
-Both corpora produce the same Token dataclass.
+Buckeye:
+    Reads .phones / .words (xlabel). One label per stop; recordings cut into speech chunks.
+
+All corpora produce the same Token dataclass.
 """
 
 from dataclasses import dataclass
@@ -36,6 +39,7 @@ from config import (
     REQUIRE_CLOSURE,
     REQUIRE_FULL_VOWEL_WINDOW,
     CORPUS_FORMAT,
+    BUCKEYE_TEST_SPEAKERS,
 )
 
 
@@ -604,6 +608,177 @@ def find_seoul_tokens(csv_path, audio_root, textgrid_dir=None):
 
 
 # ============================================================
+# BUCKEYE
+# ============================================================
+#
+# Layout: <root>/<speaker>/<recording>/<recording>.{wav,phones,words}, e.g.
+# raw/s12/s1201a/s1201a.phones (the folder given as root may be raw/ or its parent).
+# .phones / .words: an xlabel header ending in a line '#', then one line per segment,
+# '<END time> <colour> <label>' (a segment starts where the previous one ends).
+# .words labels are 'word; citation phones; produced phones; POS'.
+# Stops have ONE label each (closure + release), as in Seoul. Recordings are ~10 min of
+# conversation, so they are encoded in stretches of speech cut at pauses (see below).
+# Word-initial = the stop starts a word whose citation form also starts with it.
+# Labels: '; *' = flagged by the transcribers (token dropped), '+1' and a trailing ';' are
+# stripped. Upper-case labels, {..} and <..> are non-speech (SIL, IVER = interviewer, ...).
+
+BUCKEYE_MIN_PAUSE_S = 0.25     # a non-speech stretch at least this long ends a chunk
+BUCKEYE_MAX_CHUNK_S = 20.0     # longer chunks are split at an inner pause or word boundary
+BUCKEYE_PAD_S = 0.10           # audio kept on each side of a chunk (taken from the pause)
+
+
+def _read_xlabel(path):
+    """-> [(start_s, end_s, label)] from a Buckeye .phones / .words file."""
+    out, prev, body = [], 0.0, False
+    for line in Path(path).read_text(encoding="latin-1").splitlines():
+        if not body:
+            body = line.strip() == "#"
+            continue
+        parts = line.split(None, 2)
+        if len(parts) < 3:
+            continue
+        try:
+            end = float(parts[0])
+        except ValueError:
+            continue
+        out.append((prev, end, parts[2].strip()))
+        prev = end
+    return out
+
+
+def _buckeye_label(raw):
+    """-> (label, flagged). 'p; *' -> ('p', True); 'iy+1' -> ('iy', False)."""
+    flagged = "*" in raw
+    lab = raw.split(";")[0].strip().split()[0] if raw.split(";")[0].strip() else ""
+    return lab.replace("+1", ""), flagged
+
+
+def _buckeye_nonspeech(lab):
+    return (not lab) or lab[0] in "{<" or lab.isupper() or "EXCLUDE" in lab.upper()
+
+
+def _buckeye_chunks(phones, word_starts):
+    """Cut a recording into stretches of speech -> [(chunk_start, chunk_end)] (audio times)."""
+    runs, cur = [], []
+    for s, e, raw in phones:
+        lab, _ = _buckeye_label(raw)
+        if _buckeye_nonspeech(lab):
+            if e - s >= BUCKEYE_MIN_PAUSE_S and cur:
+                runs.append(cur)
+                cur = []
+            elif cur:
+                cur.append((s, e, True))        # short pause inside speech
+            continue
+        cur.append((s, e, False))
+    if cur:
+        runs.append(cur)
+
+    def split(run):
+        a, b = run[0][0], run[-1][1]
+        if b - a <= BUCKEYE_MAX_CHUNK_S:
+            return [(a, b)]
+        mid = (a + b) / 2
+        inner = [(abs((s + e) / 2 - mid), k) for k, (s, e, pause) in enumerate(run) if pause]
+        if inner:                                # split at the inner pause nearest the middle
+            k = min(inner)[1]
+            return split(run[:k]) + split(run[k + 1:])
+        cands = [k for k, (s, _, _) in enumerate(run) if k > 0 and any(abs(s - w) < 0.003 for w in word_starts)]
+        k = min(cands, key=lambda k: abs(run[k][0] - mid)) if cands else len(run) // 2
+        return split(run[:k]) + split(run[k:])
+
+    chunks = []
+    for run in runs:
+        while run and run[-1][2]:
+            run = run[:-1]
+        if run:
+            chunks.extend(split(run))
+    return chunks
+
+
+def iter_buckeye_recordings(root):
+    """Yield (speaker, recording, wav, phones, words) for every recording under root."""
+    for ph in sorted(Path(root).rglob("*.phones")):
+        wav = ph.with_suffix(".wav")
+        wrd = ph.with_suffix(".words")
+        if wav.exists() and wrd.exists():
+            yield ph.parent.parent.name, ph.stem, wav, ph, wrd
+
+
+def find_buckeye_tokens(root, speakers=None, verbose=True):
+    """Stop tokens from Buckeye. speakers: set of speaker ids to keep (None = all)."""
+    release_to_label, _ = get_stop_mapping()
+    tokens = []
+    n = dict(candidates=0, flagged=0, no_vowel=0, short_vowel=0, noninitial=0, chunk_edge=0)
+    for speaker, rec, wav, ph, wrd in iter_buckeye_recordings(root):
+        if speakers is not None and speaker not in speakers:
+            continue
+        phones = _read_xlabel(ph)
+        words = [(s, raw.split(";")) for s, _, raw in _read_xlabel(wrd)
+                 if not _buckeye_nonspeech(raw.split(";")[0].strip())]
+        ws = sorted(s for s, _ in words)
+        # citation (dictionary) phones of the word starting at each time: a token counts as
+        # word-initial only if the WORD starts with that stop too (drops "'bout" for "about")
+        citation_first = {round(s, 3): (f[1].split()[0] if len(f) > 1 and f[1].split() else "")
+                          for s, f in words}
+        chunks = _buckeye_chunks(phones, ws)
+        for i, (s, e, raw) in enumerate(phones):
+            lab, flagged = _buckeye_label(raw)
+            if lab not in release_to_label:
+                continue
+            n["candidates"] += 1
+            if flagged:
+                n["flagged"] += 1
+                continue
+            nxt = phones[i + 1] if i + 1 < len(phones) else None
+            vlab, vflag = _buckeye_label(nxt[2]) if nxt else ("", True)
+            if nxt is None or vflag or vlab not in VOWELS:
+                n["no_vowel"] += 1
+                continue
+            vowel_dur = nxt[1] - nxt[0]
+            if REQUIRE_FULL_VOWEL_WINDOW and vowel_dur < VOWEL_WINDOW_S:
+                n["short_vowel"] += 1
+                continue
+            w0 = next((w for w in ws if abs(s - w) < 0.003), None)
+            word_initial = w0 is not None and citation_first.get(round(w0, 3)) == lab
+            if WORD_INITIAL_ONLY and not word_initial:
+                n["noninitial"] += 1
+                continue
+            unit_end = e + VOWEL_WINDOW_S
+            ch = next(((a, b) for a, b in chunks if a - 1e-6 <= s and unit_end <= b + 1e-6), None)
+            if ch is None:
+                n["chunk_edge"] += 1
+                continue
+            a = max(0.0, ch[0] - BUCKEYE_PAD_S)
+            b = ch[1] + BUCKEYE_PAD_S
+            tokens.append(Token(
+                utt_id=f"{rec}_{ch[0]:.3f}",
+                speaker=speaker,
+                wav_path=str(wav),
+                label=release_to_label[lab],
+                start_s=s - a,
+                release_end_s=e - a,
+                end_s=unit_end - a,
+                closure_dur_s=0.0,               # one label per stop (closure + release)
+                release_dur_s=e - s,
+                vowel=vlab,
+                vowel_dur_s=vowel_dur,
+                post_vowel_phone=_buckeye_label(phones[i + 2][2])[0] if i + 2 < len(phones) else "<end>",
+                word_initial=word_initial,
+                audio_start_s=a,
+                audio_end_s=b,
+            ))
+    if verbose:
+        print("\nBuckeye token extraction summary")
+        print("--------------------------------")
+        for k, v in n.items():
+            print(f"{k + ':':24s} {v}")
+        print(f"Final tokens:            {len(tokens)}")
+        print(f"Number of speakers:      {len(set(t.speaker for t in tokens))}")
+        print("--------------------------------\n")
+    return tokens
+
+
+# ============================================================
 # CORPUS-INDEPENDENT INTERFACE
 # ============================================================
 
@@ -648,6 +823,17 @@ def find_tokens(root, split=None, annotation_csv=None, textgrid_dir=None):
             )
 
         return tokens
+
+    elif CORPUS_FORMAT == "buckeye":
+        # Buckeye has no split of its own: TEST = the fixed held-out speakers
+        # (BUCKEYE_TEST_SPEAKERS), TRAIN = everyone else, None = all speakers.
+        test = set(BUCKEYE_TEST_SPEAKERS or [])
+        if split is None:
+            keep = None
+        else:
+            everyone = {spk for spk, *_ in iter_buckeye_recordings(root)}
+            keep = test if str(split).upper() == "TEST" else everyone - test
+        return find_buckeye_tokens(root, speakers=keep)
 
     else:
         raise ValueError(
