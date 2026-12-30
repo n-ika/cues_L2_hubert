@@ -1,0 +1,46 @@
+preset=korean model=team-lucid/hubert-base-korean device=cuda word_initial_only=True pairs={'for_len': ('fortis', 'lenis'), 'for_asp': ('aspirated', 'fortis'), 'len_asp': ('aspirated', 'lenis')}
+
+Seoul token extraction summary
+--------------------------------
+Utterances in CSV:       128313
+Candidate stops:         27554
+Rejected: no audio:      0  (0 recordings without audio)
+Rejected: no vowel:      3587
+Rejected: short vowel:   6041
+Rejected: not word-init: 8530
+Final tokens:            9396
+Number of speakers:      40
+--------------------------------
+
+9396 tokens, 40 speakers: aspirated=1169, fortis=695, lenis=7532
+frames per token: median 6, max 28; tokens with no frame centre in the unit (nearest frame used): 0.0%
+layer 0: DTW 4 s, ABX 2 s
+layer 1: DTW 3 s, ABX 2 s
+layer 2: DTW 3 s, ABX 2 s
+layer 3: DTW 3 s, ABX 2 s
+layer 4: DTW 3 s, ABX 2 s
+layer 5: DTW 3 s, ABX 2 s
+layer 6: DTW 3 s, ABX 2 s
+layer 7: DTW 3 s, ABX 2 s
+layer 8: DTW 3 s, ABX 2 s
+layer 9: DTW 3 s, ABX 2 s
+layer 10: DTW 3 s, ABX 2 s
+layer 11: DTW 3 s, ABX 2 s
+layer 12: DTW 3 s, ABX 2 s
+
+last layer (12):
+   pair condition   matching   abx  ci_lo  ci_hi  n_speakers_min_dir  sparse
+for_len    across        all 0.620  0.613  0.626                  40   False
+for_len    across same_vowel 0.669  0.659  0.678                  40   False
+for_len    within        all 0.638  0.625  0.650                  40   False
+for_len    within same_vowel 0.701  0.682  0.720                  40   False
+for_asp    across        all 0.698  0.689  0.708                  40   False
+for_asp    across same_vowel 0.716  0.700  0.731                  40   False
+for_asp    within        all 0.724  0.704  0.743                  40   False
+for_asp    within same_vowel 0.778  0.743  0.811                  39   False
+len_asp    across        all 0.607  0.603  0.612                  40   False
+len_asp    across same_vowel 0.594  0.587  0.600                  40   False
+len_asp    within        all 0.629  0.616  0.643                  40   False
+len_asp    within same_vowel 0.632  0.616  0.648                  40   False
+
+wrote results_korean/abx/abx_by_layer.csv, distance_by_layer.csv, abx_speaker_scores.csv, abx_cells.csv.gz, token_counts.csv

@@ -1,4 +1,32 @@
-TIMIT tokens with team-lucid/hubert-base-korean  (word_initial_only=True)
-  TRAIN: 1306 tokens, b=795, p=511, 438 speakers
-  TEST: 582 tokens, b=367, p=215, 164 speakers
+buckeye tokens with team-lucid/hubert-base-korean  (word_initial_only=True)
+
+Buckeye token extraction summary
+--------------------------------
+candidates:              24187
+flagged:                 1112
+no_vowel:                9030
+short_vowel:             1457
+noninitial:              4642
+chunk_edge:              0
+past_audio_end:          4
+Final tokens:            7942
+Number of speakers:      32
+--------------------------------
+
+  TRAIN: 7942 tokens, b=6109, p=1833, 32 speakers
+
+Buckeye token extraction summary
+--------------------------------
+candidates:              6763
+flagged:                 255
+no_vowel:                2322
+short_vowel:             419
+noninitial:              1339
+chunk_edge:              0
+past_audio_end:          0
+Final tokens:            2428
+Number of speakers:      8
+--------------------------------
+
+  TEST: 2428 tokens, b=1755, p=673, 8 speakers
 saved results_korean_l2_dose/english_tokens_koreanhubert.joblib

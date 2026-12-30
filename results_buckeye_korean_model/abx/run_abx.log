@@ -1,0 +1,53 @@
+preset=buckeye model=team-lucid/hubert-base-korean device=cuda word_initial_only=True pairs={'voicing': ('b', 'p')}
+
+Buckeye token extraction summary
+--------------------------------
+candidates:              24187
+flagged:                 1112
+no_vowel:                9030
+short_vowel:             1457
+noninitial:              4642
+chunk_edge:              0
+past_audio_end:          4
+Final tokens:            7942
+Number of speakers:      32
+--------------------------------
+
+
+Buckeye token extraction summary
+--------------------------------
+candidates:              6763
+flagged:                 255
+no_vowel:                2322
+short_vowel:             419
+noninitial:              1339
+chunk_edge:              0
+past_audio_end:          0
+Final tokens:            2428
+Number of speakers:      8
+--------------------------------
+
+10370 tokens, 40 speakers: b=7864, p=2506
+frames per token: median 6, max 111; tokens with no frame centre in the unit (nearest frame used): 0.0%
+layer 0: DTW 37 s, ABX 1 s
+layer 1: DTW 35 s, ABX 1 s
+layer 2: DTW 35 s, ABX 1 s
+layer 3: DTW 35 s, ABX 1 s
+layer 4: DTW 35 s, ABX 1 s
+layer 5: DTW 36 s, ABX 1 s
+layer 6: DTW 35 s, ABX 1 s
+layer 7: DTW 35 s, ABX 1 s
+layer 8: DTW 35 s, ABX 1 s
+layer 9: DTW 35 s, ABX 1 s
+layer 10: DTW 35 s, ABX 1 s
+layer 11: DTW 35 s, ABX 1 s
+layer 12: DTW 35 s, ABX 1 s
+
+last layer (12):
+   pair condition   matching   abx  ci_lo  ci_hi  n_speakers_min_dir  sparse
+voicing    across        all 0.649  0.632  0.669                  40   False
+voicing    across same_vowel 0.704  0.685  0.725                  40   False
+voicing    within        all 0.673  0.655  0.694                  40   False
+voicing    within same_vowel 0.751  0.731  0.774                  40   False
+
+wrote results_buckeye_korean_model/abx/abx_by_layer.csv, distance_by_layer.csv, abx_speaker_scores.csv, abx_cells.csv.gz, token_counts.csv

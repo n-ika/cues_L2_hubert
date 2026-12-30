@@ -3,3 +3,7 @@ hf_cache/
 __pycache__/
 logs/
 *.wav
+
+# large re-creatable outputs
+results_*/english_tokens_*.joblib
+results_*/abx/abx_cells.csv.gz
