@@ -708,11 +708,15 @@ def find_buckeye_tokens(root, speakers=None, verbose=True):
     """Stop tokens from Buckeye. speakers: set of speaker ids to keep (None = all)."""
     release_to_label, _ = get_stop_mapping()
     tokens = []
-    n = dict(candidates=0, flagged=0, no_vowel=0, short_vowel=0, noninitial=0, chunk_edge=0)
+    n = dict(candidates=0, flagged=0, no_vowel=0, short_vowel=0, noninitial=0, chunk_edge=0,
+             past_audio_end=0)
     for speaker, rec, wav, ph, wrd in iter_buckeye_recordings(root):
         if speakers is not None and speaker not in speakers:
             continue
         phones = _read_xlabel(ph)
+        # Some recordings' labels run past the end of the wav (the audio is cut short; the
+        # labels are aligned with it): units beyond the audio are dropped.
+        audio_dur = sf.info(str(wav)).duration
         words = [(s, raw.split(";")) for s, _, raw in _read_xlabel(wrd)
                  if not _buckeye_nonspeech(raw.split(";")[0].strip())]
         ws = sorted(s for s, _ in words)
@@ -744,12 +748,15 @@ def find_buckeye_tokens(root, speakers=None, verbose=True):
                 n["noninitial"] += 1
                 continue
             unit_end = e + VOWEL_WINDOW_S
+            if unit_end > audio_dur:
+                n["past_audio_end"] += 1
+                continue
             ch = next(((a, b) for a, b in chunks if a - 1e-6 <= s and unit_end <= b + 1e-6), None)
             if ch is None:
                 n["chunk_edge"] += 1
                 continue
             a = max(0.0, ch[0] - BUCKEYE_PAD_S)
-            b = ch[1] + BUCKEYE_PAD_S
+            b = min(ch[1] + BUCKEYE_PAD_S, audio_dur)
             tokens.append(Token(
                 utt_id=f"{rec}_{ch[0]:.3f}",
                 speaker=speaker,
