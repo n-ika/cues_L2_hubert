@@ -7,7 +7,8 @@ like the human listeners.
 Rows: stimulus_r (per-stimulus response correlation) and profile_cosine (cue-weight
 profile similarity). Line = value, band = 95% listener bootstrap, dashed grey = listener
 ceiling (split-half). Layers whose classifier fails the accuracy gate are hatched and
-not drawn. Writes human_similarity_by_layer.png/.pdf into the folder.
+drawn as a faint dashed grey line without a band (the value exists, but that classifier does
+not separate the categories on held-out speakers). Writes human_similarity_by_layer.png/.pdf into the folder.
 """
 import argparse
 from pathlib import Path
@@ -60,14 +61,19 @@ def plot(folder, out=None):
                     ax.axvspan(l - 0.5, l + 0.5, facecolor="#f5f5f5", edgecolor="#cccccc",
                                hatch="////", linewidth=0, zorder=0)
             v = np.where(bad, np.nan, g["value"])
+            if bad.any():                      # below the gate: faint dashed line, no band
+                ghost = g["value"].to_numpy(float)
+                keep = bad | np.r_[bad[1:], False] | np.r_[False, bad[:-1]]
+                ax.plot(layers, np.where(keep, ghost, np.nan), color=CEIL, lw=1.1, ls=(0, (3, 2)),
+                        marker="o", ms=3.2, mfc="white", mec=CEIL, mew=0.9, zorder=2)
             ax.fill_between(layers, np.where(bad, np.nan, g["ci_lo"]), np.where(bad, np.nan, g["ci_hi"]),
                             color=LINE, alpha=0.18, lw=0, zorder=2)
             ax.plot(layers, v, color=LINE, marker="o", lw=1.8, ms=4.5, mec="white", mew=0.8, zorder=3)
             ax.axhline(g["ceiling"].iloc[0], color=CEIL, lw=1.2, ls="--", zorder=1)
             ax.axhline(0, color=TEXT_2, lw=0.6, zorder=1)
             if bad.all():
-                ax.text(0.5, 0.45, "classifier fails the\naccuracy gate at\nevery layer", transform=ax.transAxes,
-                        ha="center", va="center", fontsize=8, color=TEXT_2,
+                ax.text(0.5, 0.06, "below the accuracy gate\nat every layer", transform=ax.transAxes,
+                        ha="center", va="bottom", fontsize=7.5, color=TEXT_2,
                         bbox=dict(fc="white", ec="none", pad=1.5, alpha=0.9))
             if j == len(cols) - 1:
                 ax.text(layers[-1] + 0.6, g["ceiling"].iloc[0], "listener\nceiling", fontsize=7,
@@ -97,7 +103,7 @@ def plot(folder, out=None):
              f"Listeners: n = {n}. Response correlation: Pearson r between the listeners' pooled response share and "
              f"the layer's probability per stimulus,\nweighted by the listeners' trials in the pair. Profile: cosine "
              f"between the layer's (VOT, f0, closure) β and the listeners' mean β.\nBand: 95% bootstrap over listeners. "
-             f"Dashed: listener split-half ceiling. Hatched: {gate}, not drawn.",
+             f"Dashed: listener split-half ceiling. Hatched, faint grey line: {gate}.",
              fontsize=7.3, color=TEXT_2, va="bottom")
     fig.tight_layout(rect=(0, 0.08, 0.97, 0.95))
     out = Path(out) if out else folder / "human_similarity_by_layer.png"
