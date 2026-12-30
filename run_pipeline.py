@@ -109,6 +109,9 @@ def main(args):
         weights["voiced_classes"] = ",".join(mapping["b"])
         weights["voiceless_classes"] = ",".join(mapping["p"])
     weights.to_csv(out / "cue_weights_by_layer.csv", index=False)
+    # the same fits in stimulus units: boundary (ms/Hz), slope, and how far each cue moves P
+    from boundary import model_boundaries
+    model_boundaries(weights, long_df).to_csv(out / "boundary_summary.csv", index=False)
     wide = wide_table(weights, pairs=pairs)
     wide.to_csv(out / "cue_weights_by_layer_wide.csv", index=False)
     print(wide.round(2).to_string(index=False))
@@ -127,7 +130,8 @@ def main(args):
         print("\nNot converged:\n", weights.loc[~weights["converged"], ["layer", "pair"]])
     print("\nNext: run sanity_check.py, then plot_cue_weights.py --layer-accuracy <sanity output> "
           "to mark layers whose held-out accuracy is too low to interpret. "
-          "plot_heatmaps.py draws the per-layer decision maps (VOT x f0).")
+          "plot_heatmaps.py draws the per-layer decision maps (VOT x f0); "
+          "plot_boundaries.py draws boundary_summary.csv (boundary, range per cue).")
 
 
 if __name__ == "__main__":

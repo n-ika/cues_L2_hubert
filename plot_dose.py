@@ -9,6 +9,7 @@ folder and writes, for each training family (english_only, korean_plus_english):
   dose_response_<family>[_abs|_rel].png      one panel per layer, x = English tokens learned
   dose_decision_maps_<family>.png            layers (rows) x doses (columns), VOT x f0 maps
   dose_accuracy_<family>.png                 English held-out balanced accuracy, layer x dose
+  dose_auc_<family>.png                      English held-out AUC (/b/ vs /p/), layer x dose
 
 The first dose is always "0 tokens": the Korean-corpus classifier with the Korean categories
 mapped to /b/ and /p/. Doses are numbers of English (TIMIT) tokens the regression was trained on.
@@ -67,8 +68,8 @@ def aggregate(weights, cues, metric):
     return mean, sd
 
 
-def accuracy_table(acc):
-    return acc.groupby(GROUP + ["layer"])["english_test_bal_acc"].mean()
+def accuracy_table(acc, col="english_test_bal_acc"):
+    return acc.groupby(GROUP + ["layer"])[col].mean()
 
 
 def ylabel_for(metric):
@@ -243,8 +244,9 @@ def fig_maps(decisions, acc, conds, thr, family):
     return fig
 
 
-def fig_accuracy(acc, conds, thr, family):
-    accm = accuracy_table(acc)
+def fig_accuracy(acc, conds, thr, family, col="english_test_bal_acc"):
+    auc = col == "english_test_auc"
+    accm = accuracy_table(acc, col)
     layers = sorted(acc["layer"].unique())
     A = np.array([[accm[c + (l,)] for c in conds] for l in layers])
     fig, ax = plt.subplots(figsize=(1.25 * len(conds) + 2.3, 0.33 * len(layers) + 1.8))
@@ -252,14 +254,17 @@ def fig_accuracy(acc, conds, thr, family):
     for i in range(len(layers)):
         for j in range(len(conds)):
             ax.text(j, i, f"{A[i, j]:.2f}", ha="center", va="center", fontsize=7.5,
-                    color="white" if A[i, j] > 0.8 else TEXT, fontweight="bold" if A[i, j] >= thr else None)
+                    color="white" if A[i, j] > 0.8 else TEXT,
+                    fontweight="bold" if (not auc and A[i, j] >= thr) else None)
     ax.set_xticks(range(len(conds)), [panel_title(c).replace("\n", " ") for c in conds], fontsize=7.5,
                   rotation=20, ha="right")
     ax.set_yticks(range(len(layers)), [f"layer {l}" for l in layers], fontsize=8)
-    ax.set_title(f"English held-out balanced accuracy (TIMIT TEST speakers)\n{FAMILY_TITLE[family]}",
+    what = "AUC, /b/ vs /p/" if auc else "balanced accuracy"
+    ax.set_title(f"English held-out {what} (TIMIT TEST speakers)\n{FAMILY_TITLE[family]}",
                  fontsize=9, loc="left", color=TEXT)
-    fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02, label="balanced accuracy")
-    fig.text(0.01, 0.005, f"Bold = at or above the {thr:.2f} threshold used to draw a layer.", fontsize=7.5,
+    fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02, label=what.split(",")[0])
+    fig.text(0.01, 0.005, "0.5 = chance, 1 = perfect. The gate uses balanced accuracy, not AUC." if auc else
+             f"Bold = at or above the {thr:.2f} threshold used to draw a layer.", fontsize=7.5,
              color=TEXT_2, ha="left", va="bottom")
     fig.tight_layout(rect=(0, 0.03, 1, 1))
     return fig
@@ -301,6 +306,8 @@ def main(args):
             dec = decisions[decisions.set_index(GROUP).index.isin(conds)]
             outs[f"dose_decision_maps_{fam}.png"] = fig_maps(dec, a, conds, thr, fam)
             outs[f"dose_accuracy_{fam}.png"] = fig_accuracy(a, conds, thr, fam)
+            if "english_test_auc" in a and a["english_test_auc"].notna().any():
+                outs[f"dose_auc_{fam}.png"] = fig_accuracy(a, conds, thr, fam, "english_test_auc")
         for name, fig in outs.items():
             fig.savefig(d / name, dpi=170, facecolor="white")
             if name.startswith("dose_cue_weights") or name.startswith("dose_response"):

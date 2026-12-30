@@ -7,6 +7,8 @@
 #     bash slurm/plot_all.sh timit
 # Writes into results_<experiment>/ :
 #     cue_weights_by_layer{,_abs,_rel}{,_human}.png/.pdf
+#     boundaries_by_layer{,_human}.png/.pdf, cue_range_by_layer{,_human}.png/.pdf, boundary_summary.csv
+#     layer_quality.png/.pdf   (held-out AUC per pair + balanced accuracy; needs the sanity output)
 #     decision_maps_all_closures.png/.pdf + decision_maps_closure<N>.png   (korean_l2 only)
 # Human data: the perception file has two tasks. pu_* (Korean /pu/, three-way) is drawn on the
 # Korean L1 plots; pa_* (English /pa/, b/p) on the L2 and TIMIT plots. They are told apart by pair
@@ -78,6 +80,30 @@ for VIEW in "" "--absolute" "--relative"; do
         python plot_cue_weights.py "$CSV" "${ACC_ARG[@]}" "${HUMAN_ARG[@]}" "${TITLE_ARG[@]}" $VIEW
     fi
 done
+
+# --- boundaries and cue range (ms / Hz instead of z-scored betas) ------------
+python boundary.py "$OUT"
+HB_ARG=()
+[[ ${#HUMAN_ARG[@]} -gt 0 ]] && HB_ARG=(--human results_human/human_boundaries_by_subject.csv)
+python plot_boundaries.py "$OUT/boundary_summary.csv" "${ACC_ARG[@]}" "${TITLE_ARG[@]}"
+if [[ ${#HB_ARG[@]} -gt 0 ]]; then
+    python plot_boundaries.py "$OUT/boundary_summary.csv" "${ACC_ARG[@]}" "${HB_ARG[@]}" "${TITLE_ARG[@]}"
+fi
+
+# --- held-out AUC per category pair + the accuracy gate, per layer -------------
+if [[ -n "$ACC_DIR" ]]; then
+    L2Q=()
+    SKIP_LQ=0
+    if [[ "$EXP" == "korean_l2" ]]; then
+        if [[ "${L2_VOICED:-}${L2_VOICELESS:-}" == *,* ]]; then
+            echo "NOTE: L2_VOICED/L2_VOICELESS combine several Korean classes: the pair AUCs cannot show that" \
+                 "contrast, skipping layer_quality.png" >&2
+            SKIP_LQ=1
+        fi
+        L2Q=(--l2 --voiced "${L2_VOICED:-lenis}" --voiceless "${L2_VOICELESS:-aspirated}")
+    fi
+    [[ $SKIP_LQ -eq 1 ]] || python plot_layer_quality.py "$ACC_DIR" -o "$OUT/layer_quality.png" "${L2Q[@]}"
+fi
 
 # decision maps: what each layer decides over the VOT x f0 grid (L2 only)
 if [[ "$EXP" == "korean_l2" ]]; then

@@ -1,19 +1,6 @@
 ===== model loaded ===== 
-<encoder.HubertEncoder object at 0x150bfb4a4410>
+<encoder.HubertEncoder object at 0x1527c34da250>
 preset=korean  model=team-lucid/hubert-base-korean  classes=['aspirated', 'fortis', 'lenis']  device=cuda  word_initial_only=True
-
-Seoul token extraction summary
---------------------------------
-Utterances in CSV:       128313
-Candidate stops:         27554
-Rejected: no audio:      0  (0 recordings without audio)
-Rejected: no vowel:      3587
-Rejected: short vowel:   6041
-Rejected: not word-init: 8530
-Final tokens:            9396
-Number of speakers:      40
---------------------------------
-
 TRAIN tokens: 9396  aspirated=1169, fortis=695, lenis=7532
   trained layer 0
   trained layer 1
@@ -43,4 +30,4 @@ TRAIN tokens: 9396  aspirated=1169, fortis=695, lenis=7532
     11         2.13       -2.80             0.44        -4.22       -0.36             0.15        -0.75       -3.26             0.33
     12         2.36       -2.74             0.33        -3.30       -0.42             0.79        -0.02       -3.26             0.87
 
-Next: run sanity_check.py, then plot_cue_weights.py --layer-accuracy <sanity output> to mark layers whose held-out accuracy is too low to interpret.
+Next: run sanity_check.py, then plot_cue_weights.py --layer-accuracy <sanity output> to mark layers whose held-out accuracy is too low to interpret. plot_heatmaps.py draws the per-layer decision maps (VOT x f0); plot_boundaries.py draws boundary_summary.csv (boundary, range per cue).

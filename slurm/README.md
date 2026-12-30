@@ -37,6 +37,19 @@ CPU only: `sbatch slurm/plot.sbatch korean_l2`.
 Outputs: `results_<experiment>/` (CSVs, classifiers, logs, PNG/PDF plots; L2 also
 `decision_maps_all_closures.png` and `decision_maps_closure<N>.png`), job logs in `logs/`.
 
+Reading the cue weights (all CPU-only, produced by `plot_all.sh`, so also by `plot.sbatch`):
+- `layer_quality.png`: held-out AUC of every category pair per layer (each pair scored only on
+  its own two categories) next to the balanced accuracy that gates the layers. The classifier
+  is the stage-1 one itself, scored on speakers it never saw; no extra probe is trained.
+  The pair AUCs need a `heldout_by_layer.csv` written by the current `sanity_check.py`
+  (older files lack the `auc_<pair>` columns: re-run the sanity check). For L2 the relevant
+  pair is `len_asp` (lenis = /b/, aspirated = /p/).
+- `boundaries_by_layer.png`, `cue_range_by_layer.png`, `boundary_summary.csv`: the fitted
+  GLMs in stimulus units: where P(category) crosses .5 for each cue (other cues at their
+  average), the slope there, and how far P moves from the lowest to the highest cue value.
+  Written by `boundary.py` (from the existing decisions + weights files), humans from
+  `human_weights.py` (`results_human/human_boundaries_*.csv`).
+
 Human listeners (`HUMAN_PERCEPTION_FILE`): `pu_*` trials (Korean /pu/, three-way) go on the L1
 plots, `pa_*` trials (English /pa/, b/p) on the L2 and TIMIT plots.
 Corpus encodings are cached in `cache/`, so a rerun skips re-encoding.

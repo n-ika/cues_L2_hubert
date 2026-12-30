@@ -1,5 +1,5 @@
 ===== model loaded ===== 
-<encoder.HubertEncoder object at 0x14d20e25f250>
+<encoder.HubertEncoder object at 0x149a5f305210>
 preset=korean  model=team-lucid/hubert-base-korean  classes=['aspirated', 'fortis', 'lenis']  device=cuda  word_initial_only=True
 reusing 13 per-layer classifiers from results_korean/layer_classifiers.joblib (trained on the corpus; not retrained)
 L2 contrast: voiced /b/ = ['lenis'], voiceless /p/ = ['aspirated']; left out: ['fortis']
@@ -18,4 +18,4 @@ L2 contrast: voiced /b/ = ['lenis'], voiceless /p/ = ['aspirated']; left out: ['
     11         1.24        1.05             1.23
     12         1.02        0.81             1.66
 
-Next: run sanity_check.py, then plot_cue_weights.py --layer-accuracy <sanity output> to mark layers whose held-out accuracy is too low to interpret. plot_heatmaps.py draws the per-layer decision maps (VOT x f0).
+Next: run sanity_check.py, then plot_cue_weights.py --layer-accuracy <sanity output> to mark layers whose held-out accuracy is too low to interpret. plot_heatmaps.py draws the per-layer decision maps (VOT x f0); plot_boundaries.py draws boundary_summary.csv (boundary, range per cue).

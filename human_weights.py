@@ -30,6 +30,8 @@ import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 
+from boundary import UNITS, boundary_from_beta, slopes
+
 CUES = ["vot", "f0", "closure"]
 
 # task prefix -> (pair name -> (reference, modelled)); identical to config.PAIRS
@@ -151,6 +153,63 @@ def summarize(hw):
     return pd.DataFrame(rows)
 
 
+def human_boundaries(d, hw):
+    """The listeners' boundaries in stimulus units (see boundary.py), one row per
+    (listener, pair, cue): boundary, slopes, and the observed proportion of the modelled
+    response at the lowest and highest value of the cue (averaged over the other cues).
+    `usable` marks fits that are converged and not separated; only those are summarised."""
+    d = standardize(d)
+    scal = {}
+    for task, g in d.groupby("task"):
+        stim = g.drop_duplicates("file")
+        for c in CUES:
+            x = stim[c].astype(float)
+            if x.max() - x.min() > 0:
+                scal[(task, c)] = dict(mean=x.mean(), sd=x.std(ddof=1), min=x.min(), max=x.max())
+    trials = {k: g for k, g in d.groupby(["task", "sub"])}
+    rows = []
+    for _, r in hw.iterrows():
+        g = trials[(r["task"], r["sub"])]
+        g = g[g["category"].isin([r["reference"], r["modelled"]])]
+        y = (g["category"] == r["modelled"]).astype(float).to_numpy()
+        usable = bool(r["converged"] and not r["separated"])
+        for c in CUES:
+            if (r["task"], c) not in scal:
+                continue
+            s, b = scal[(r["task"], c)], r[c]
+            bnd = boundary_from_beta(s["mean"], s["sd"], r["intercept"], b)
+            lpu, ppu = slopes(s["sd"], b)
+            x = g[c].to_numpy(float)
+            lo = float(y[x == s["min"]].mean()) if (x == s["min"]).any() else np.nan
+            hi = float(y[x == s["max"]].mean()) if (x == s["max"]).any() else np.nan
+            rows.append(dict(
+                task=r["task"], sub=r["sub"], pair=r["pair"], cue=c, unit=UNITS[c], beta=b,
+                boundary=bnd, boundary_in_range=bool(np.isfinite(bnd) and s["min"] <= bnd <= s["max"]),
+                stim_min=s["min"], stim_max=s["max"], slope_logit_per_unit=lpu, p_per_unit=ppu,
+                p_low=lo, p_high=hi, p_range=hi - lo, usable=usable))
+    return pd.DataFrame(rows)
+
+
+def summarize_boundaries(hb):
+    """Per pair and cue over usable listeners. Boundaries are ratios, so a listener with a
+    near-zero beta has an enormous one: report the median and quartiles, and how many
+    listeners have a boundary inside the stimulus range at all. p_low / p_high are
+    undefined for a listener who gave no answer from this pair at that end of the cue (all
+    its trials there went to the third category); n_with_p_range counts those who did, and
+    the p_* means are over them."""
+    rows = []
+    for (pair, cue), g in hb[hb["usable"]].groupby(["pair", "cue"]):
+        b = g["boundary"].dropna()
+        rows.append(dict(
+            pair=pair, cue=cue, unit=g["unit"].iloc[0], n_listeners=len(g),
+            n_boundary_in_range=int(g["boundary_in_range"].sum()),
+            boundary_median=b.median(), boundary_q25=b.quantile(.25), boundary_q75=b.quantile(.75),
+            n_with_p_range=int(g["p_range"].notna().sum()),
+            p_low_mean=g["p_low"].mean(), p_high_mean=g["p_high"].mean(),
+            p_range_mean=g["p_range"].mean(), p_range_sd=g["p_range"].std(ddof=1)))
+    return pd.DataFrame(rows)
+
+
 def main(args):
     d = load_perception(args.data)
     hw = human_weights(d)
@@ -159,12 +218,20 @@ def main(args):
     hw.to_csv(out, index=False)
     s = summarize(hw)
     s.to_csv(out.with_name(out.stem.replace("_by_subject", "") + "_summary.csv"), index=False)
+    hb = human_boundaries(d, hw)
+    hb.to_csv(out.with_name(out.stem.replace("_by_subject", "") .replace("weights", "boundaries")
+                            + "_by_subject.csv"), index=False)
+    sb = summarize_boundaries(hb)
+    sb.to_csv(out.with_name(out.stem.replace("_by_subject", "").replace("weights", "boundaries")
+                            + "_summary.csv"), index=False)
     bad = hw[~(hw["converged"] & ~hw["separated"])]
     print(f"{hw['sub'].nunique()} listeners, {len(hw)} fits -> {out}")
     if len(bad):
         print(f"excluded from group summaries ({len(bad)} fits: no fit, not converged or separated):")
         print(bad[["sub", "pair", "n_trials", "converged", "separated"]].to_string(index=False))
     print(s.round(2).to_string(index=False))
+    print("\nboundaries in stimulus units (median over usable listeners):")
+    print(sb.round(2).to_string(index=False))
 
 
 if __name__ == "__main__":

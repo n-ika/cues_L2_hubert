@@ -24,9 +24,6 @@
 #SBATCH --output=logs/%x_%j.out
 #SBATCH --error=logs/%x_%j.out
 
-#SBATCH --partition=jurov
-#SBATCH --account=jurovlab
-
 set -euo pipefail
 
 EXPERIMENT="${1:?usage: sbatch slurm/run_pipeline.sbatch <korean|korean_l2|korean_both|timit>}"

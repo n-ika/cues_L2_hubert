@@ -15,7 +15,7 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 import os
 
-from config import CLASSES
+from config import CLASSES, PAIRS
 
 
 def make_classifier(X_layer, y, groups, cs=(1e-3, 1e-2, 1e-1, 1.0), n_splits=5, n_jobs=None):
@@ -86,6 +86,31 @@ def _auc(y, P):
     return roc_auc_score(y, P, multi_class="ovr", labels=CLASSES)
 
 
+def pairwise_auc(y, P, classes=None, pairs=None):
+    """Held-out AUC of each category PAIR, from the layer's class probabilities.
+
+    For pair (reference, modelled), keep only the tokens whose true class is one of the
+    two and score them with p_modelled / (p_reference + p_modelled): the same quantity the
+    stimulus GLM models for that pair. 0.5 = the layer cannot tell the two apart, 1 = it
+    always can. The third class does not enter, so for_len measures lenis vs fortis only,
+    whatever happens with aspirated tokens. Returns {"auc_<pair>": value}.
+    P: (n_tokens, n_classes), columns in `classes` order (default config.CLASSES)."""
+    classes = list(CLASSES if classes is None else classes)
+    pairs = PAIRS if pairs is None else pairs
+    y = np.asarray(y)
+    out = {}
+    for name, (ref, mod) in pairs.items():
+        keep = np.isin(y, [ref, mod])
+        out[f"auc_{name}"] = np.nan
+        if keep.sum() == 0 or len(set(y[keep])) < 2:
+            continue
+        pr, pm = P[keep, classes.index(ref)], P[keep, classes.index(mod)]
+        mass = pr + pm
+        score = np.divide(pm, mass, out=np.full_like(mass, 0.5), where=mass > 0)
+        out[f"auc_{name}"] = roc_auc_score(y[keep] == mod, score)
+    return out
+
+
 def evaluate_layers(models, X, y, fig_dir=None):
     """Held-out metrics per layer. If fig_dir is given, also saves one
     confusion matrix per layer as <fig_dir>/cm_layer<k>.png."""
@@ -99,6 +124,7 @@ def evaluate_layers(models, X, y, fig_dir=None):
             acc=accuracy_score(y, pred),
             bal_acc=balanced_accuracy_score(y, pred),
             auc=_auc(y, P[:, layer]),
+            **pairwise_auc(y, P[:, layer]),
             **{f"recall_{c}": cm[i, i] for i, c in enumerate(CLASSES)},
         ))
 
@@ -172,6 +198,7 @@ def evaluate_layers_cv(X, y, speakers, n_splits=5, n_jobs=None):
             "acc": accuracy_score(y, oof_pred),
             "bal_acc": balanced_accuracy_score(y, oof_pred),
             "auc": auc,
+            **pairwise_auc(y, oof_proba, list(classes)),
             "fold_acc_mean": np.mean(fold_scores),
             "fold_acc_std": np.std(fold_scores),
             "chance_baseline": chance_baseline,

@@ -74,15 +74,17 @@ def sample_tokens(y, n, rng, min_per_class=2):
 
 def fit_layers(X_tr, y_tr, X_stim, X_te, y_te, C):
     """One standardise + logistic regression per layer. X_*: (n, n_layers+1, dim).
-    Returns P(p) on the stimuli (n_stim, n_layers+1) and held-out balanced accuracy per layer."""
+    Returns P(p) on the stimuli (n_stim, n_layers+1), and the held-out English balanced accuracy and
+    AUC (/b/ vs /p/ on TIMIT TEST speakers) per layer."""
     import numpy as np
     from sklearn.linear_model import LogisticRegression
-    from sklearn.metrics import balanced_accuracy_score
+    from sklearn.metrics import balanced_accuracy_score, roc_auc_score
     from sklearn.pipeline import make_pipeline
     from sklearn.preprocessing import StandardScaler
     n_layers = X_tr.shape[1]
     P = np.zeros((X_stim.shape[0], n_layers))
     acc = np.zeros(n_layers)
+    auc = np.full(n_layers, np.nan)
     for k in range(n_layers):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
@@ -92,7 +94,9 @@ def fit_layers(X_tr, y_tr, X_stim, X_te, y_te, C):
         ip = list(pipe.classes_).index("p")
         P[:, k] = pipe.predict_proba(X_stim[:, k, :])[:, ip]
         acc[k] = balanced_accuracy_score(y_te, pipe.predict(X_te[:, k, :]))
-    return P, acc
+        if len(set(y_te)) == 2:
+            auc[k] = roc_auc_score(np.asarray(y_te) == "p", pipe.predict_proba(X_te[:, k, :])[:, ip])
+    return P, acc, auc
 
 
 def build_conditions(doses, families, n_all, draws):
@@ -193,8 +197,8 @@ def main(args):
                 X_tr, y_tr = Xe, ye
             else:
                 X_tr, y_tr = np.concatenate([X_base, Xe]), np.concatenate([y_base, ye])
-        P, acc = fit_layers(X_tr, y_tr, X_stim, X_te, y_te, args.C)
-        return c["id"], draw, P, acc, len(y_tr)
+        P, acc, auc = fit_layers(X_tr, y_tr, X_stim, X_te, y_te, args.C)
+        return c["id"], draw, P, acc, auc, len(y_tr)
 
     tasks = [(c, d) for c in conds for d in range(c["draws"])]
     t0 = time.time()
@@ -206,7 +210,7 @@ def main(args):
     # --- tables --------------------------------------------------------------------------------
     by_id = {c["id"]: c for c in conds}
     w_rows, a_rows, mean_p = [], [], {}
-    for cid, draw, P, acc, n_train in results:
+    for cid, draw, P, acc, auc, n_train in results:
         c = by_id[cid]
         meta = dict(training=c["training"], n_tokens=c["n_tokens"], dose_label=c["label"],
                     draw=draw, n_train_total=n_train)
@@ -216,7 +220,8 @@ def main(args):
         for k, v in meta.items():
             w[k] = v
         w_rows.append(w)
-        a_rows.append(pd.DataFrame({"layer": range(n_layers), "english_test_bal_acc": acc, **meta}))
+        a_rows.append(pd.DataFrame({"layer": range(n_layers), "english_test_bal_acc": acc,
+                                     "english_test_auc": auc, **meta}))
         mean_p.setdefault(cid, []).append(P)
 
     weights = pd.concat(w_rows, ignore_index=True)
