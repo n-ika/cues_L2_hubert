@@ -8,6 +8,7 @@ See abx.py for the definitions. No classifier is involved.
     python run_abx.py --preset timit --corpus-root /path/to/TIMIT \
         --model team-lucid/hubert-base-korean --out-dir results_timit_korean_model/abx
     python plot_abx.py results_korean/abx
+    python run_abx.py --from-cells results_korean/abx    # redo the summary table only
 
 Unit = stop + 40 ms of vowel, the same frames the cue-weight pipeline averages (here they are
 kept as a sequence). TIMIT: TRAIN and TEST tokens are pooled (no classifier, so no split needed).
@@ -27,7 +28,7 @@ def analyse(F, offsets, meta, pairs, out, device="cpu", n_boot=1000, min_speaker
     import torch
 
     from abx import (abx_cells, distance_gap, dtw_distance_matrix, speaker_scores,
-                     standardise_unit, summarise)
+                     standardise_unit)
 
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -53,8 +54,7 @@ def analyse(F, offsets, meta, pairs, out, device="cpu", n_boot=1000, min_speaker
           f"tokens with no frame centre in the unit (nearest frame used): "
           f"{(meta['n_frames'] == 0).mean():.1%}")
 
-    rng_seed = seed
-    abx_rows, gap_rows, spk_rows, cell_parts = [], [], [], []
+    gap_rows, spk_rows, cell_parts = [], [], [], []
     for layer in (layers if layers is not None else range(F.shape[0])):
         t0 = time.time()
         U = standardise_unit(F[layer])
@@ -66,9 +66,7 @@ def analyse(F, offsets, meta, pairs, out, device="cpu", n_boot=1000, min_speaker
                 print(f"  layer {layer} {name}: no ABX cell")
                 continue
             sp = speaker_scores(cells)
-            sm = summarise(sp, n_boot=n_boot, seed=rng_seed)  # same draws for every layer
             base = dict(layer=layer, pair=name, cat_1=c1, cat_2=c2)
-            abx_rows += [{**base, **r} for r in sm.to_dict("records")]
             spk_rows += [{**base, **r} for r in sp.to_dict("records")]
             cell_parts.append(cells.assign(**base))
             gap_rows += [{**base, **r} for r in
@@ -78,18 +76,49 @@ def analyse(F, offsets, meta, pairs, out, device="cpu", n_boot=1000, min_speaker
             torch.cuda.empty_cache()
         print(f"layer {layer}: DTW {t1 - t0:.0f} s, ABX {time.time() - t1:.0f} s")
 
-    abx = pd.DataFrame(abx_rows)
-    abx["sparse"] = abx["n_speakers_min_dir"] < min_speakers
+    all_cells = pd.concat(cell_parts, ignore_index=True)
+    abx = summarise_all(all_cells, n_boot=n_boot, seed=seed, min_speakers=min_speakers)
     abx.to_csv(out / "abx_by_layer.csv", index=False)
     pd.DataFrame(gap_rows).to_csv(out / "distance_by_layer.csv", index=False)
     pd.DataFrame(spk_rows).to_csv(out / "abx_speaker_scores.csv", index=False)
-    pd.concat(cell_parts).to_csv(out / "abx_cells.csv.gz", index=False)
+    all_cells.to_csv(out / "abx_cells.csv.gz", index=False)
     last = abx[abx["layer"] == abx["layer"].max()]
     print(f"\nlast layer ({last['layer'].iloc[0]}):")
     print(last[["pair", "condition", "matching", "abx", "ci_lo", "ci_hi", "n_speakers_min_dir",
                 "sparse"]].round(3).to_string(index=False))
     print(f"\nwrote {out}/abx_by_layer.csv, distance_by_layer.csv, abx_speaker_scores.csv, "
           f"abx_cells.csv.gz, token_counts.csv")
+    return abx
+
+
+def summarise_all(cells, n_boot=1000, seed=0, min_speakers=5):
+    """All cells (every layer and pair) -> abx_by_layer table. The same speaker draws serve
+    every layer of a pair (same seed, same speakers), so the bands are comparable across layers."""
+    import pandas as pd
+
+    from abx import summarise_cells
+    rows = []
+    for (layer, pair, c1, c2), g in cells.groupby(["layer", "pair", "cat_1", "cat_2"], sort=False):
+        sm = summarise_cells(g, n_boot=n_boot, seed=seed)
+        rows += [dict(layer=layer, pair=pair, cat_1=c1, cat_2=c2, **r) for r in sm.to_dict("records")]
+    abx = pd.DataFrame(rows)
+    order = {p: i for i, p in enumerate(dict.fromkeys(cells["pair"]))}   # the preset's pair order
+    abx = (abx.assign(_o=abx["pair"].map(order))
+              .sort_values(["_o", "layer", "condition", "matching"], kind="stable")
+              .drop(columns="_o"))
+    abx["sparse"] = abx["n_speakers_min_dir"] < min_speakers
+    return abx
+
+
+def from_cells(folder, n_boot=1000, seed=0, min_speakers=5):
+    """Recompute abx_by_layer.csv from a finished run's abx_cells.csv.gz (no encoding, CPU)."""
+    import pandas as pd
+    folder = Path(folder)
+    cells = pd.read_csv(folder / "abx_cells.csv.gz", keep_default_na=False,
+                        dtype={"speaker": str, "x_speaker": str, "vowel": str})
+    abx = summarise_all(cells, n_boot=n_boot, seed=seed, min_speakers=min_speakers)
+    abx.to_csv(folder / "abx_by_layer.csv", index=False)
+    print(f"rewrote {folder / 'abx_by_layer.csv'} from {len(cells)} cells")
     return abx
 
 
@@ -121,7 +150,9 @@ def main(args):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--preset", choices=["korean", "timit"], default="korean")
-    ap.add_argument("--corpus-root", required=True)
+    ap.add_argument("--corpus-root", default=None)
+    ap.add_argument("--from-cells", default=None, metavar="DIR",
+                    help="only recompute DIR/abx_by_layer.csv from DIR/abx_cells.csv.gz")
     ap.add_argument("--out-dir", default=None, help="default: results_<preset>/abx")
     ap.add_argument("--model", default=None, help="override the preset's HuBERT checkpoint")
     ap.add_argument("--n-boot", type=int, default=1000, help="speaker bootstrap draws (0 = none)")
@@ -135,6 +166,11 @@ if __name__ == "__main__":
     ap.add_argument("--word-initial", choices=["true", "false"], default=None)
     ap.add_argument("--device", default=None)
     a = ap.parse_args()
+    if a.from_cells:
+        from_cells(a.from_cells, n_boot=a.n_boot, min_speakers=a.min_speakers)
+        raise SystemExit
+    if not a.corpus_root:
+        ap.error("--corpus-root is required (unless --from-cells)")
     if a.out_dir is None:
         a.out_dir = f"results_{a.preset}/abx"
     main(a)

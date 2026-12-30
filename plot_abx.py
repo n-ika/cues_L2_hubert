@@ -114,7 +114,7 @@ def main(a):
     fig.suptitle(f"ABX discrimination of category pairs by layer: {title}", fontsize=11, color=INK)
     n_min = int(abx["n_speakers_min_dir"].min())
     fig.text(0.01, 0.01, "Frame sequences (stop + 40 ms vowel), DTW, angular frame distance. "
-             "Band: 95% speaker bootstrap. Dashed: chance (50%). Hollow marker: fewer speakers "
+             "Band: 95% bootstrap over speakers (resampled as A/B and as X speakers). Dashed: chance (50%). Hollow marker: fewer speakers "
              f"than the minimum in one direction (fewest here: {n_min}).",
              fontsize=7, color=INK2, wrap=True)
     fig.tight_layout(rect=(0, 0.04, 1, 0.915))

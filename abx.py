@@ -187,29 +187,66 @@ def speaker_scores(cells):
                                                    n_vowels=("vowel", "nunique"))
 
 
-def summarise(spk, n_boot=1000, seed=0, ci=0.95):
-    """Speaker scores -> one row per (condition, matching): mean over speakers per direction,
-    then over the two directions; a speaker-resampling bootstrap band (speakers drawn with
-    replacement; one draw serves both directions)."""
+def _direction_scores(g, spk_index, Wall):
+    """Cells of one (condition, matching, direction) -> score per draw, following the averaging
+    order: X-speakers t (weighted by how often t was drawn), then vowels, then speakers s
+    (weighted by how often s was drawn). Wall: (n_draws, n_speakers) draw counts."""
+    from scipy import sparse
+    s_code = spk_index.get_indexer(g["speaker"].astype(str))
+    t_code = spk_index.get_indexer(g["x_speaker"].astype(str))
+    k_code, k_keys = pd.factorize(pd.MultiIndex.from_arrays([s_code, g["vowel"].astype(str)]))
+    n_k, n_s = len(k_keys), len(spk_index)
+    S = sparse.csr_matrix((g["score"].to_numpy(float), (k_code, t_code)), shape=(n_k, n_s))
+    I = sparse.csr_matrix((np.ones(len(g)), (k_code, t_code)), shape=(n_k, n_s))
+    num = np.asarray((S @ Wall.T).T)                    # (draws, n_k)
+    den = np.asarray((I @ Wall.T).T)
+    valid = den > 0
+    cell_v = np.where(valid, num / np.where(valid, den, 1), 0.0)
+    k_s = np.array([k[0] for k in k_keys])               # speaker s of each (s, vowel)
+    Ks = sparse.csr_matrix((np.ones(n_k), (np.arange(n_k), k_s)), shape=(n_k, n_s))
+    tot_s = np.asarray(Ks.T @ cell_v.T).T                # (draws, n_s) sum over vowels
+    cnt_s = np.asarray(Ks.T @ valid.T.astype(float)).T
+    ok = cnt_s > 0
+    spk = np.where(ok, tot_s / np.where(ok, cnt_s, 1), 0.0)
+    w = Wall * ok
+    wsum = w.sum(1)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where(wsum > 0, (w * spk).sum(1) / wsum, np.nan)
+
+
+def summarise_cells(cells, n_boot=1000, seed=0, ci=0.95):
+    """Cells -> one row per (condition, matching): ABX score (averaged as described at the top;
+    the two directions last) and a 95% speaker-bootstrap band.
+
+    Bootstrap: speakers are drawn with replacement; a drawn speaker counts as often as it was
+    drawn BOTH as speaker of A and B and as speaker of X (two-way: variation between X speakers
+    is in the band too). One draw serves every condition, direction and, given the same cells'
+    speakers, every layer."""
+    spk_index = pd.Index(sorted(set(cells["speaker"].astype(str)) | set(cells["x_speaker"].astype(str))))
+    n = len(spk_index)
     rng = np.random.default_rng(seed)
+    W = np.zeros((n_boot, n))
+    if n_boot:
+        draws = rng.integers(0, n, size=(n_boot, n))
+        np.add.at(W, (np.repeat(np.arange(n_boot), n), draws.ravel()), 1)
+    Wall = np.vstack([np.ones((1, n)), W])                # row 0 = the data itself
+    spk = speaker_scores(cells)
     out = []
-    for (cond, match), g in spk.groupby(["condition", "matching"]):
-        tab = g.pivot(index="speaker", columns="direction", values="score")
-        M = tab.to_numpy()                                    # (n_speakers, 2), NaN = absent
-        point = float(np.nanmean(np.nanmean(M, axis=0)))
-        lo = hi = np.nan
-        if n_boot and len(M) > 1:
-            idx = rng.integers(0, len(M), size=(n_boot, len(M)))
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore", RuntimeWarning)
-                boot = np.nanmean(np.nanmean(M[idx], axis=1), axis=1)
-            boot = boot[np.isfinite(boot)]
-            if len(boot):
-                lo, hi = np.quantile(boot, [(1 - ci) / 2, 1 - (1 - ci) / 2])
-        n_per_dir = (~np.isnan(M)).sum(0)
-        out.append(dict(condition=cond, matching=match, abx=point, ci_lo=lo, ci_hi=hi,
-                        n_speakers=int(len(M)), n_speakers_min_dir=int(n_per_dir.min()),
-                        directions=",".join(tab.columns)))
+    for (cond, match), g in cells.groupby(["condition", "matching"]):
+        dirs = sorted(g["direction"].unique())
+        per_dir = np.column_stack([_direction_scores(g[g["direction"] == d], spk_index, Wall)
+                                   for d in dirs])
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            final = np.nanmean(per_dir, axis=1)
+        boot = final[1:][np.isfinite(final[1:])]
+        lo, hi = (np.quantile(boot, [(1 - ci) / 2, 1 - (1 - ci) / 2]) if len(boot) > 1
+                  else (np.nan, np.nan))
+        sp = spk[(spk["condition"] == cond) & (spk["matching"] == match)]
+        n_dir = sp.groupby("direction")["speaker"].nunique().reindex(dirs, fill_value=0)
+        out.append(dict(condition=cond, matching=match, abx=float(final[0]), ci_lo=lo, ci_hi=hi,
+                        n_speakers=int(sp["speaker"].nunique()),
+                        n_speakers_min_dir=int(n_dir.min()), directions=",".join(dirs)))
     return pd.DataFrame(out)
 
 
