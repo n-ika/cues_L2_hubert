@@ -5,7 +5,7 @@ Every "listener" here is the Korean HuBERT (layer by layer) plus a logistic regr
 that says /b/ or /p/. What differs is only the data that regression was trained on:
 
   korean_only   0 English tokens. Trained on the Korean corpus only, with the Korean
-                categories mapped onto the English contrast (voiced = lenis,
+                categories mapped onto the English contrast (voiced = plain,
                 voiceless = aspirated, fortis left out; config.L2_VOICING_MAP).
                 This is the "no L2 experience" anchor.
   english_only  n English corpus tokens (Buckeye /b/ /p/) and nothing else: the L2 category
@@ -275,6 +275,6 @@ if __name__ == "__main__":
     ap.add_argument("--annotation-csv", default=None)
     ap.add_argument("--textgrid-dir", default=None)
     ap.add_argument("--word-initial", choices=["true", "false"], default=None)
-    ap.add_argument("--voiced", default=None, help="Korean class(es) counted as /b/ (default: lenis)")
+    ap.add_argument("--voiced", default=None, help="Korean class(es) counted as /b/ (default: plain)")
     ap.add_argument("--voiceless", default=None, help="Korean class(es) counted as /p/ (default: aspirated)")
     main(ap.parse_args())

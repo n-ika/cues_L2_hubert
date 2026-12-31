@@ -94,7 +94,7 @@ def cue_shares(betas, names=CUE_NAMES):
 
 
 def collapse_classes(long_df, mapping, classes=CLASSES):
-    """Add p_<new> = sum of p_<old> over mapping[new] (e.g. {"b": ["lenis"], "p": ["aspirated"]}).
+    """Add p_<new> = sum of p_<old> over mapping[new] (e.g. {"b": ["plain"], "p": ["aspirated"]}).
     Classes that appear in no list are left out: their probability is simply not in
     p_b + p_p, which is then the pair mass the GLM weights by. A class may be used once."""
     used = [c for v in mapping.values() for c in v]

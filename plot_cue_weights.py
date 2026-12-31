@@ -33,9 +33,9 @@ CUE_STYLE = {
 TEXT, TEXT_2, GRID = "#1a1a1a", "#6b6b6b", "#e7e7e7"
 
 PAIR_TITLES = {
-    "for_len": "Fortis / Lenis  (β for P(lenis))",
+    "for_pla": "Fortis / Plain  (β for P(plain))",
     "for_asp": "Aspirated / Fortis  (β for P(fortis))",
-    "len_asp": "Aspirated / Lenis  (β for P(lenis))",
+    "pla_asp": "Aspirated / Plain  (β for P(plain))",
     "voicing": "/b/ – /p/  (β for P(p))",
 }
 

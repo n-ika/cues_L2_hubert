@@ -6,7 +6,7 @@ Input: the trial-level perception file (tab separated):
     sub  file  vot  f0  closure  choice
     file = <task>_<vot>_<f0>_<closure>.wav ; task 'pu' = Korean /pu/ continuum,
     'pa' = English /pa/ continuum.
-    Korean choice  : 'len' | 'for' | 'asp'      (lenis / fortis / aspirated)
+    Korean choice  : 'len' | 'for' | 'asp'      (plain / fortis / aspirated)
     English choice : 0 | 1                      (1 = voiceless /p/; assumed, see below)
 
 Per listener and per pair (same pairs and orientation as config.PAIRS):
@@ -35,11 +35,11 @@ CUES = ["vot", "f0", "closure"]
 # task prefix -> (pair name -> (reference, modelled)); identical to config.PAIRS
 TASKS = {
     "pu": {  # Korean
-        "label_map": {"len": "lenis", "for": "fortis", "asp": "aspirated"},
+        "label_map": {"len": "plain", "for": "fortis", "asp": "aspirated"},
         "pairs": {
-            "for_len": ("fortis", "lenis"),
+            "for_pla": ("fortis", "plain"),
             "for_asp": ("aspirated", "fortis"),
-            "len_asp": ("aspirated", "lenis"),
+            "pla_asp": ("aspirated", "plain"),
         },
     },
     "pa": {  # English

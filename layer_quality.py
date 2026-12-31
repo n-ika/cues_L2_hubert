@@ -10,7 +10,7 @@ written by sanity_check.py (heldout_by_layer.csv) and labels every layer:
     unchecked            no accuracy available for this layer
 
 Balanced accuracy (mean per-class recall) is used because a classifier that always
-answers "lenis" scores only 1/K on it, however skewed the classes are.
+answers "plain" scores only 1/K on it, however skewed the classes are.
 
 Threshold: chance + margin (default margin 0.20: 0.53 for the 3-way Korean
 contrast, 0.70 for English p/b), or an explicit --min-bal-acc. This is a

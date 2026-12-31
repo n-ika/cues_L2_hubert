@@ -23,7 +23,7 @@
 `BUCKEYE_CORPUS_ROOT` in config.sh) are encoded with the Korean HuBERT, and a regression per
 layer is trained on 25, 100, 400, 1600 or all of them (`L2_DOSES` in config.sh), several random
 draws per dose. 0 = the Korean-corpus classifier with the Korean categories mapped to /b/ and
-/p/ (voiced = lenis, voiceless = aspirated; `L2_VOICED` / `L2_VOICELESS`). Training tokens come
+/p/ (voiced = plain, voiceless = aspirated; `L2_VOICED` / `L2_VOICELESS`). Training tokens come
 from 32 Buckeye speakers; the other 8 (`TEST_SPEAKERS` in config.py's buckeye preset) are held
 out and give the English accuracy that gates the plots; see `plot_dose.py`. Re-plot any time,
 CPU only: `sbatch slurm/plot.sbatch korean_l2_dose`.

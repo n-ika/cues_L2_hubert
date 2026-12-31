@@ -47,7 +47,7 @@ TIMIT_WAV_DIR="/projects/jurovlab/korean/beer_pier_stimuli"
 MODEL_OVERRIDE=""
 
 # L2 (Korean model on English /pa/): which Korean categories count as English /b/ and /p/.
-# Comma separated; "" = default (voiced = lenis, voiceless = aspirated, fortis left out).
+# Comma separated; "" = default (voiced = plain, voiceless = aspirated, fortis left out).
 # e.g. L2_VOICELESS="fortis,aspirated"
 L2_VOICED=""
 L2_VOICELESS=""

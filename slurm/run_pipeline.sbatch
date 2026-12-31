@@ -11,7 +11,7 @@
 # L2 (korean_l2_dose): English Buckeye /b/ /p/ tokens are encoded with the Korean model and a
 # /b/-/p/ regression per layer is trained on N of them (N = L2_DOSES in config.sh; 8 Buckeye
 # speakers are held out for the accuracy gate). N = 0 is the Korean classifier with the Korean
-# categories mapped to voiced = lenis, voiceless = aspirated (fortis left out; change with
+# categories mapped to voiced = plain, voiceless = aspirated (fortis left out; change with
 # L2_VOICED / L2_VOICELESS in config.sh).
 #
 #SBATCH --job-name=hubert-cues

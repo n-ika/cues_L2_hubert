@@ -113,8 +113,11 @@ class Humans:
             return nm / npair, npair
 
     def mean_beta(self, w):
+        """Weighted mean β over usable listeners, per cue over the listeners with a finite β."""
         w = w * self.usable
-        return (w @ np.nan_to_num(self.beta)) / w.sum(1, keepdims=True)
+        fin = np.isfinite(self.beta)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            return (w @ np.where(fin, self.beta, 0.0)) / (w @ fin.astype(float))
 
 
 def _weights_identity(n):

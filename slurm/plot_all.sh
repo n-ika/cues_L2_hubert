@@ -9,7 +9,7 @@
 #     human_similarity_by_layer.csv/.png/.pdf   (korean, korean_l2_dose; needs HUMAN_PERCEPTION_FILE)
 # Human data: the perception file has two tasks. pu_* (Korean /pu/, three-way) is drawn on the
 # Korean L1 plots; pa_* (English /pa/, b/p) on the L2 dose and TIMIT plots. They are told apart by pair
-# name (for_len/for_asp/len_asp vs voicing), so each plot only gets the matching listeners.
+# name (for_pla/for_asp/pla_asp vs voicing), so each plot only gets the matching listeners.
 set -euo pipefail
 
 EXP="${1:?usage: bash slurm/plot_all.sh <korean|korean_l2_dose|timit>}"

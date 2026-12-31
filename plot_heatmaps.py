@@ -6,14 +6,13 @@ probability); colour strength = how sure it is (white = chance-level uncertainty
 full colour = certain). Closure is not an axis: each cell is the mean of the
 layer's probabilities over the closure durations (3 for these stimuli).
 
-Works for any stimulus_decisions_by_layer.csv from run_pipeline.py, and is meant
-for the L2 run (Korean model on the English stimuli):
+Works for any stimulus_decisions_by_layer.csv from run_pipeline.py; its helpers
+(grid_for_layer, to_rgb) also draw the L2 dose maps in plot_dose.py:
 
-    python plot_heatmaps.py results_korean_l2/stimulus_decisions_by_layer.csv \
+    python plot_heatmaps.py results_korean/stimulus_decisions_by_layer.csv \
         --layer-accuracy results_korean/sanity
 
---layer-accuracy: sanity_check.py output (file or folder). It belongs to the
-CLASSIFIER, which L1 and L2 share, so L2 uses the Korean-corpus accuracy.
+--layer-accuracy: sanity_check.py output (file or folder) for the same classifier.
 Layers below the threshold are hatched and not drawn (--show-uninterpretable
 draws them faded).
 Writes <csv folder>/decision_maps_all_closures.png/.pdf (the average over all closure
@@ -37,7 +36,7 @@ from matplotlib.patches import Patch
 
 # Okabe-Ito (colour-blind safe as a set), one per category.
 CATEGORY_COLORS = {
-    "lenis": "#0072B2", "fortis": "#E69F00", "aspirated": "#CC79A7",   # Korean
+    "plain": "#0072B2", "fortis": "#E69F00", "aspirated": "#CC79A7",   # Korean
     "b": "#0072B2", "p": "#E69F00",                                    # English (TIMIT preset)
 }
 FALLBACK = ["#0072B2", "#E69F00", "#CC79A7", "#009E73"]
@@ -58,7 +57,7 @@ def class_columns(df, classes=None):
         cols = allp
         if {"p_b", "p_p"} <= set(cols) and len(cols) > 2:
             raise ValueError(f"the file has two class sets {cols}: say which to draw, "
-                             "e.g. --classes b,p (English contrast) or --classes aspirated,fortis,lenis")
+                             "e.g. --classes b,p (English contrast) or --classes aspirated,fortis,plain")
     if len(cols) < 2:
         raise ValueError("expected p_<class> columns (a stimulus_decisions_by_layer.csv)")
     return cols

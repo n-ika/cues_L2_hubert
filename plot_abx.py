@@ -84,7 +84,7 @@ def _lines(axes, df, ycol, lo=None, hi=None, sparse=None, ref=None, ylabel=""):
             if j == 0:
                 ax.set_ylabel(f"{COND[cond]}\n{ylabel}", fontsize=8, color=INK)
             if i == 1:
-                ax.set_xlabel("layer (0 = CNN features)", fontsize=8, color=INK)
+                ax.set_xlabel("layer (0 = transformer input)", fontsize=8, color=INK)
     for i, cond in enumerate(COND):          # after all panels share their final y-limits
         for j, match in enumerate(MATCH):
             sub = df[(df["condition"] == cond) & (df["matching"] == match)]

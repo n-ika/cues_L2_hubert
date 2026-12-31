@@ -72,7 +72,8 @@ class HubertEncoder:
     def encode(self, wav):
         """wav: 1-D float array at 16 kHz -> (n_layers + 1, n_frames, dim).
 
-        Index 0 is the pre-transformer embedding; 1..N are transformer layers.
+        Index 0 is the transformer input (projected CNN features + convolutional position
+        embedding, layer-normalised); 1..N are the transformer layers' outputs.
         Utterances are encoded one at a time (no padding artefacts).
         """
         inputs = self.extractor(wav, sampling_rate=SAMPLE_RATE, return_tensors="pt")

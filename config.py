@@ -1,7 +1,7 @@
 """Central settings. Edit here; everything else imports from this file.
 
 Three presets share all the code:
-    korean  : lenis / fortis / aspirated (3-way), team-lucid/hubert-base-korean
+    korean  : plain / fortis / aspirated (3-way), team-lucid/hubert-base-korean
     buckeye : English b / p tokens for the L2 analyses, encoded with the Korean model
     timit   : b / p (2-way), facebook/hubert-base-ls960 (English model; not used in the
               Korean L1/L2 project, kept for later)
@@ -12,7 +12,7 @@ Corpus layout (TIMIT or TIMIT-like):  <root>/<SPLIT>/.../<speaker>/<utt>.{WAV,PH
 with .PHN/.WRD lines '<start_sample> <end_sample> <label>'.
 
 Korean = Seoul Corpus. Its phone labels were checked against the corpus's own
-phoneme inventory: lenis p0, fortis pp, aspirated ph (labials only, to match
+phoneme inventory: plain p0, fortis pp, aspirated ph (labials only, to match
 the /pu/ stimuli). The corpus has ONE label per stop (no separate closure or
 VOT annotation): the segment comes from Viterbi alignment + hand correction.
 
@@ -31,11 +31,11 @@ PRESETS = {
         MODEL_NAME="team-lucid/hubert-base-korean",
         # category -> list of (closure label, release label)
         STOPS={
-            "lenis":     ["p0"],     # /p/
+            "plain":     ["p0"],     # /p/
             "fortis":    ["pp"],     # /p*/
             "aspirated": ["ph"],     # /ph/
         },
-        CLASSES=["aspirated", "fortis", "lenis"],
+        CLASSES=["aspirated", "fortis", "plain"],
         # Every vowel/glide-vowel label in the Seoul phoneme inventory.
         # ("oo" = ㅗ was missing before; "uu" was listed twice.)
         VOWELS={
@@ -43,22 +43,22 @@ PRESETS = {
             "ye", "ya", "yv", "yu", "yo",
             "wi", "we", "wa", "wv", "xi",
         },
-        # f0 contrast lives word/phrase-initially (medial lenis stops are voiced)
+        # f0 contrast lives word/phrase-initially (medial plain stops are voiced)
         WORD_INITIAL_ONLY=True,
         # pair name -> (reference, modelled); GLM models P(modelled | ref or modelled).
         # Orientation matches the R code (glm models the 2nd alphabetical level).
         PAIRS={
-            "for_len": ("fortis", "lenis"),
+            "for_pla": ("fortis", "plain"),
             "for_asp": ("aspirated", "fortis"),
-            "len_asp": ("aspirated", "lenis"),
+            "pla_asp": ("aspirated", "plain"),
         },
         # L2: this Korean model judging the ENGLISH /pa/ continuum (b-p). The model only knows
         # Korean categories, so its decision is mapped onto the English contrast:
-        #   voiced (/b/) = lenis, voiceless (/p/) = aspirated, fortis left out.
+        #   voiced (/b/) = plain, voiceless (/p/) = aspirated, fortis left out.
         # Left-out classes drop out the same way the third class does in the pairwise
-        # Korean analysis: P(p) = p_asp / (p_len + p_asp), weighted by p_len + p_asp.
+        # Korean analysis: P(p) = p_asp / (p_plain + p_asp), weighted by p_plain + p_asp.
         # Override with run_pipeline.py --voiced / --voiceless (e.g. --voiceless fortis,aspirated).
-        L2_VOICING_MAP={"b": ["lenis"], "p": ["aspirated"]},
+        L2_VOICING_MAP={"b": ["plain"], "p": ["aspirated"]},
         L2_PAIRS={"voicing": ("b", "p")},       # (reference, modelled), as the English human glm
     ),
     # ------------------------------------------------------------------

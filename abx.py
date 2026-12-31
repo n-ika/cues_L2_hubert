@@ -19,7 +19,7 @@ hit if X is closer to A than to B (a tie counts half). The score is the proporti
 Averaging (as in the ZeroSpeech / Libri-light ABX): all trials of one cell are averaged first,
 a cell being (direction, speaker of A and B, [speaker of X], [vowel]); then over X-speakers, then
 over vowels, then over speakers; the two directions (X from category 1, X from category 2)
-are averaged last. No weighting by token counts, so lenis >> fortis does not tilt the score.
+are averaged last. No weighting by token counts, so plain >> fortis does not tilt the score.
 
 A cell needs at least 2 tokens of X's category (within-speaker; A and X must differ) or 1
 (across-speaker), and at least 1 of the other. Cells that cannot form a trial are skipped;

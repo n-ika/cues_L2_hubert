@@ -84,7 +84,7 @@ def get_stop_mapping():
 
     Seoul:
         STOPS = {
-            "lenis": ["p0"],
+            "plain": ["p0"],
             "fortis": ["pp"],
             "aspirated": ["ph"],
         }
@@ -434,9 +434,9 @@ def _unique_match(key, wav_index):
 
 
 def find_seoul_audio(utterance_id, recording_id, wav_index):
-    """-> (path, slice_start_s, slice_end_s) or None.
-    slice_* are None when a per-utterance file exists (use the whole file);
-    otherwise the utterance is cut out of the recording file by its times."""
+    """-> (path, is_recording_file) or None.
+    is_recording_file False: a per-utterance file exists (encode the whole file);
+    True: the utterance is cut out of the recording file by its CSV times."""
     path = _unique_match(utterance_id, wav_index)
     if path is not None:
         return path, False
